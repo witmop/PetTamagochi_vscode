@@ -1,0 +1,417 @@
+(function () {
+  'use strict';
+
+  const vscode = acquireVsCodeApi();
+  const byId = (id) => document.getElementById(id);
+
+  const app = byId('app');
+  const scene = byId('scene');
+  const sprite = byId('petSprite');
+  const petName = byId('petName');
+  const petTitle = byId('petTitle');
+  const level = byId('level');
+  const speech = byId('speech');
+  const speechText = byId('speechText');
+  const crown = byId('crown');
+  const bowl = byId('bowl');
+  const foodBalls = Array.from(document.querySelectorAll('.food-ball'));
+  const snackCount = byId('snackCount');
+  const feedBtn = byId('feedBtn');
+  const petBtn = byId('petBtn');
+  const sleepBtn = byId('sleepBtn');
+  const sleepLabel = byId('sleepLabel');
+  const statsBtn = byId('statsBtn');
+  const settingsBtn = byId('settingsBtn');
+  const hint = byId('hint');
+  const fxLayer = byId('fx');
+  const xpBar = byId('xpBar');
+  const xpText = byId('xpText');
+  const xpTrack = byId('xpTrack');
+
+  const meters = {
+    satiety: {
+      value: byId('satietyValue'),
+      bar: byId('satietyBar'),
+      track: byId('satietyTrack'),
+      root: document.querySelector('.meter-satiety'),
+    },
+    energy: {
+      value: byId('energyValue'),
+      bar: byId('energyBar'),
+      track: byId('energyTrack'),
+      root: document.querySelector('.meter-energy'),
+    },
+    happiness: {
+      value: byId('happinessValue'),
+      bar: byId('happinessBar'),
+      track: byId('happinessTrack'),
+      root: document.querySelector('.meter-happiness'),
+    },
+  };
+
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const phrases = {
+    idle: [
+      'Что пишем сегодня?',
+      'Я слежу за твоим кодом. В хорошем смысле.',
+      'Ещё немного строк — и будет вкусняшка.',
+      'Не забудь сохранить файл. И меня покормить.',
+      'Твой код пахнет приключениями.',
+      'Я верю: этот баг уже почти побеждён.',
+      'Можно я посмотрю, что ты пишешь?',
+    ],
+    happy: [
+      'Мур-мур! Отличный день для рефакторинга.',
+      'Столько вкусных сборок!',
+      'Я горжусь тобой. И немного собой.',
+      'Настроение — зелёный тест!',
+      'Ещё чуть-чуть, и я стану легендой.',
+    ],
+    eating: [
+      'Ням-ням-ням…',
+      'Строки кода — мои любимые макароны.',
+      'Ещё одну успешную компиляцию, пожалуйста.',
+      'Хрум! Этот код хорошо прожарился.',
+      'Спасибо, было очень вкусно.',
+    ],
+    sleeping: [
+      'Z-z-z…',
+      'Я не сплю. Я медитирую на код.',
+      'Тише… во сне я вижу зелёные тесты.',
+      'Разбуди меня, когда будешь писать код.',
+    ],
+    sad: [
+      'Сборка упала… но мы не сдадимся.',
+      'Мне немного грустно. Напиши что-нибудь хорошее.',
+      'Может, перекусим? Я верю в тебя.',
+      'Ошибки — это просто непослушные пиксели.',
+    ],
+    loving: [
+      'Мур-мур-мур…',
+      'Ты лучший программист на свете. Я проверял.',
+      'Ещё раз погладь, пожалуйста.',
+      'Тёплые ладошки — лучшая награда.',
+    ],
+  };
+
+  const moodLabels = {
+    idle: 'Питомец в порядке',
+    happy: 'Питомец счастлив',
+    eating: 'Питомец ест',
+    sleeping: 'Питомец спит',
+    sad: 'Питомец грустит',
+    loving: 'Питомец мурчит',
+  };
+
+  let snapshot = null;
+  let currentMood = '';
+  let speechLockUntil = 0;
+  let speechTimer = 0;
+  let lastPhrase = '';
+  let lastPetClickAt = 0;
+
+  function motionAllowed() {
+    return app.dataset.motion !== 'off';
+  }
+
+  function applyMotionMode(mode) {
+    if (!mode || mode === 'auto') {
+      app.dataset.motion = reducedMotionQuery.matches ? 'off' : 'auto';
+    } else if (mode === 'on') {
+      app.dataset.motion = 'off';
+    } else {
+      // Explicitly enabled animations must ignore the OS media query.
+      app.dataset.motion = 'force';
+    }
+  }
+
+  function pickPhrase(mood) {
+    const list = phrases[mood] || phrases.idle;
+    if (list.length === 1) {
+      return list[0];
+    }
+    let phrase = list[0];
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      phrase = list[Math.floor(Math.random() * list.length)];
+      if (phrase !== lastPhrase) {
+        break;
+      }
+    }
+    lastPhrase = phrase;
+    return phrase;
+  }
+
+  function showSpeech(text, duration, lock) {
+    if (!text) {
+      return;
+    }
+    speechText.textContent = text;
+    speech.classList.add('is-changing');
+    window.setTimeout(() => speech.classList.remove('is-changing'), 60);
+    if (lock) {
+      speechLockUntil = Date.now() + duration;
+    }
+    window.clearTimeout(speechTimer);
+    speechTimer = window.setTimeout(() => {
+      speechLockUntil = 0;
+      if (snapshot) {
+        showSpeech(pickPhrase(snapshot.displayMood), 8_000, false);
+      }
+    }, duration);
+  }
+
+  function showMoodPhrase(mood, force) {
+    if (!force && Date.now() < speechLockUntil) {
+      return;
+    }
+    showSpeech(pickPhrase(mood), 8_000, false);
+  }
+
+  function setMeter(name, rawValue) {
+    const value = Math.max(0, Math.min(100, Number(rawValue) || 0));
+    const meter = meters[name];
+    const rounded = Math.round(value);
+    meter.bar.style.width = value + '%';
+    meter.value.textContent = rounded + '%';
+    meter.track.setAttribute('aria-valuenow', String(rounded));
+    meter.track.setAttribute('aria-valuetext', rounded + '%');
+    meter.root.classList.toggle('is-low', value < 25);
+  }
+
+  function renderState(data) {
+    if (!data || !data.state) {
+      return;
+    }
+
+    const previousMood = currentMood;
+    const previousSleeping = snapshot ? snapshot.state.sleeping : false;
+    snapshot = data;
+    const state = data.state;
+    const mood = data.displayMood || 'idle';
+    currentMood = mood;
+
+    applyMotionMode(data.settings && data.settings.reducedMotion);
+    app.dataset.mood = mood;
+    app.dataset.levelTier = state.level >= 20 ? 'legend' : state.level >= 10 ? 'senior' : 'junior';
+    app.classList.toggle('sleeping', Boolean(state.sleeping));
+
+    sprite.dataset.mood = mood;
+    sprite.setAttribute(
+      'aria-label',
+      state.sleeping
+        ? 'Питомец спит. Нажмите, чтобы разбудить и погладить.'
+        : 'Погладить питомца ' + state.name,
+    );
+
+    petName.textContent = state.name;
+    petTitle.textContent = data.title || 'Малыш';
+    level.textContent = String(state.level);
+
+    setMeter('satiety', state.satiety);
+    setMeter('energy', state.energy);
+    setMeter('happiness', state.happiness);
+
+    const xpPercent = Math.max(0, Math.min(100, Number(data.xpPercent) || 0));
+    xpBar.style.width = xpPercent + '%';
+    xpTrack.setAttribute('aria-valuenow', String(Math.round(xpPercent)));
+    xpTrack.setAttribute('aria-valuetext', Math.round(xpPercent) + '%');
+    xpText.textContent = Math.floor(state.xp) + ' / ' + data.xpToNext;
+
+    snackCount.textContent = String(state.snacks);
+    feedBtn.disabled = state.snacks <= 0 || state.sleeping;
+    feedBtn.title =
+      state.snacks <= 0
+        ? 'Вкусняшки закончились. Напиши код, чтобы заработать ещё.'
+        : state.sleeping
+          ? 'Питомец спит. Разбуди его, чтобы покормить.'
+          : 'Покормить питомца (осталось ' + state.snacks + ')';
+    snackCount.setAttribute('aria-label', 'Вкусняшек: ' + state.snacks);
+
+    sleepLabel.textContent = state.sleeping ? 'Разбудить' : 'Спать';
+    sleepBtn.setAttribute('aria-pressed', state.sleeping ? 'true' : 'false');
+    sleepBtn.title = state.sleeping ? 'Разбудить питомца' : 'Уложить питомца спать';
+
+    crown.classList.toggle('is-hidden', state.level < 5 || state.sleeping || mood === 'sleeping');
+
+    const visibleFood = state.snacks <= 0 ? 0 : Math.min(3, Math.ceil(state.snacks / 3));
+    foodBalls.forEach((ball, index) => ball.classList.toggle('visible', index < visibleFood));
+    bowl.classList.toggle('empty', state.snacks <= 0);
+
+    hint.textContent = state.sleeping
+      ? 'Тише… питомец спит и восстанавливает энергию'
+      : state.snacks <= 0
+        ? 'Напиши код, чтобы заработать вкусняшку'
+        : formatNumber(state.totalLines) + ' строк · ' + formatNumber(state.totalBuilds) + ' сборок';
+
+    scene.setAttribute('aria-label', 'Комната питомца. ' + (moodLabels[mood] || moodLabels.idle));
+
+    if (previousMood !== mood) {
+      if (!previousMood) {
+        showMoodPhrase(mood, true);
+      } else if (!previousSleeping || !state.sleeping) {
+        showMoodPhrase(mood, false);
+      }
+    } else if (state.sleeping && !previousSleeping) {
+      showMoodPhrase('sleeping', false);
+    }
+  }
+
+  function formatNumber(value) {
+    try {
+      return Number(value || 0).toLocaleString('ru-RU');
+    } catch {
+      return String(value || 0);
+    }
+  }
+
+  function playEffects(kind) {
+    if (!motionAllowed() || !kind) {
+      return;
+    }
+    if (kind === 'celebrate') {
+      spawnConfetti();
+    } else if (kind === 'hearts' || kind === 'pet') {
+      spawnHearts();
+    } else if (kind === 'sad') {
+      spawnRain();
+    } else if (kind === 'shake') {
+      shake(feedBtn);
+    }
+  }
+
+  function spawnConfetti() {
+    const colors = ['#ffd166', '#ff7aa2', '#7ee8fa', '#a8e6cf', '#c9b6ff'];
+    for (let index = 0; index < 22; index += 1) {
+      const piece = document.createElement('span');
+      piece.className = 'confetti';
+      piece.style.setProperty('--confetti-left', Math.random() * 100 + '%');
+      piece.style.setProperty('--confetti-drift', Math.round((Math.random() - 0.5) * 90) + 'px');
+      piece.style.setProperty('--confetti-delay', (Math.random() * 0.25).toFixed(2) + 's');
+      piece.style.setProperty('--confetti-color', colors[index % colors.length]);
+      fxLayer.appendChild(piece);
+      window.setTimeout(() => piece.remove(), 1_700);
+    }
+  }
+
+  function spawnHearts() {
+    for (let index = 0; index < 7; index += 1) {
+      const heart = document.createElement('span');
+      heart.className = 'heart-fx';
+      heart.style.setProperty('--heart-drift', Math.round((Math.random() - 0.5) * 80) + 'px');
+      heart.style.setProperty('--heart-delay', (index * 0.055).toFixed(2) + 's');
+      fxLayer.appendChild(heart);
+      window.setTimeout(() => heart.remove(), 1_500);
+    }
+  }
+
+  function spawnRain() {
+    for (let index = 0; index < 12; index += 1) {
+      const drop = document.createElement('span');
+      drop.className = 'rain-fx';
+      drop.style.setProperty('--drop-left', Math.random() * 100 + '%');
+      drop.style.setProperty('--drop-delay', (Math.random() * 0.6).toFixed(2) + 's');
+      fxLayer.appendChild(drop);
+      window.setTimeout(() => drop.remove(), 1_700);
+    }
+  }
+
+  function shake(element) {
+    element.classList.remove('is-shaking');
+    // Force a reflow so the animation can be retriggered.
+    void element.offsetWidth;
+    element.classList.add('is-shaking');
+    window.setTimeout(() => element.classList.remove('is-shaking'), 450);
+  }
+
+  function postAction(action) {
+    vscode.postMessage({ type: 'action', action: action });
+  }
+
+  feedBtn.addEventListener('click', () => {
+    if (!snapshot) {
+      return;
+    }
+    if (snapshot.state.snacks <= 0) {
+      shake(feedBtn);
+      showSpeech('Вкусняшки закончились. Напиши немного кода!', 4_000, true);
+      return;
+    }
+    if (snapshot.state.sleeping) {
+      showSpeech('Сначала разбуди меня, сонный я не жую.', 3_500, true);
+      return;
+    }
+    postAction('feed');
+  });
+
+  petBtn.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - lastPetClickAt < 350) {
+      return;
+    }
+    lastPetClickAt = now;
+    postAction('pet');
+  });
+
+  sprite.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - lastPetClickAt < 350) {
+      return;
+    }
+    lastPetClickAt = now;
+    postAction('pet');
+  });
+
+  sleepBtn.addEventListener('click', () => {
+    if (!snapshot) {
+      return;
+    }
+    postAction('toggleSleep');
+  });
+
+  statsBtn.addEventListener('click', () => postAction('stats'));
+  settingsBtn.addEventListener('click', () => postAction('settings'));
+
+  window.addEventListener('message', (event) => {
+    const message = event.data;
+    if (!message || typeof message.type !== 'string') {
+      return;
+    }
+    if (message.type === 'state') {
+      renderState(message.snapshot);
+    } else if (message.type === 'reaction') {
+      if (message.text) {
+        showSpeech(message.text, message.duration || 6_500, true);
+      }
+      if (message.fx) {
+        playEffects(message.fx);
+      }
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    app.classList.toggle('is-hidden', document.hidden);
+    if (!document.hidden) {
+      vscode.postMessage({ type: 'refresh' });
+    }
+  });
+
+  reducedMotionQuery.addEventListener('change', () => {
+    if (snapshot) {
+      applyMotionMode(snapshot.settings && snapshot.settings.reducedMotion);
+    }
+  });
+
+  window.setInterval(() => {
+    if (document.hidden || !snapshot || snapshot.state.sleeping) {
+      return;
+    }
+    if (Date.now() < speechLockUntil) {
+      return;
+    }
+    showMoodPhrase(snapshot.displayMood, false);
+  }, 17_000);
+
+  // Ask the host for the current state as soon as the page is ready.
+  vscode.postMessage({ type: 'ready' });
+})();

@@ -1,0 +1,248 @@
+{
+  "name": "pet-tamagochi",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "witmop",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/witmop/PetTamagochi_vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/witmop/PetTamagochi_vscode/issues"
+  },
+  "homepage": "https://github.com/witmop/PetTamagochi_vscode#readme",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#1b1830",
+    "theme": "dark"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "tamagotchi",
+    "pet",
+    "pixel art",
+    "productivity",
+    "fun",
+    "gamification",
+    "vscode-extension"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "petTamagochi",
+          "title": "%container.title%",
+          "icon": "media/activity-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "petTamagochi": [
+        {
+          "type": "webview",
+          "id": "petTamagochi.view",
+          "name": "%view.name%",
+          "icon": "media/activity-icon.svg",
+          "contextualTitle": "%view.contextualTitle%"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "petTamagochi.open",
+        "title": "%command.open%",
+        "category": "%command.category%",
+        "icon": "$(heart)"
+      },
+      {
+        "command": "petTamagochi.openPanel",
+        "title": "%command.openPanel%",
+        "category": "%command.category%",
+        "icon": "$(window)"
+      },
+      {
+        "command": "petTamagochi.feed",
+        "title": "%command.feed%",
+        "category": "%command.category%",
+        "icon": "$(symbol-color)"
+      },
+      {
+        "command": "petTamagochi.pet",
+        "title": "%command.pet%",
+        "category": "%command.category%",
+        "icon": "$(heart-filled)"
+      },
+      {
+        "command": "petTamagochi.toggleSleep",
+        "title": "%command.toggleSleep%",
+        "category": "%command.category%",
+        "icon": "$(moon)"
+      },
+      {
+        "command": "petTamagochi.showStats",
+        "title": "%command.showStats%",
+        "category": "%command.category%",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "petTamagochi.rename",
+        "title": "%command.rename%",
+        "category": "%command.category%",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "petTamagochi.reset",
+        "title": "%command.reset%",
+        "category": "%command.category%",
+        "icon": "$(trash)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "petTamagochi.feed",
+          "when": "view == petTamagochi.view",
+          "group": "navigation@1"
+        },
+        {
+          "command": "petTamagochi.pet",
+          "when": "view == petTamagochi.view",
+          "group": "navigation@2"
+        },
+        {
+          "command": "petTamagochi.toggleSleep",
+          "when": "view == petTamagochi.view",
+          "group": "navigation@3"
+        },
+        {
+          "command": "petTamagochi.openPanel",
+          "when": "view == petTamagochi.view",
+          "group": "navigation@4"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "petTamagochi.openPanel",
+          "when": "true"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "%configuration.title%",
+      "properties": {
+        "petTamagochi.startingName": {
+          "type": "string",
+          "default": "Моти",
+          "maxLength": 20,
+          "description": "%configuration.startingName%"
+        },
+        "petTamagochi.idleSleepMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 120,
+          "description": "%configuration.idleSleepMinutes%"
+        },
+        "petTamagochi.decayEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.decayEnabled%"
+        },
+        "petTamagochi.trackTasks": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.trackTasks%"
+        },
+        "petTamagochi.trackTerminalCommands": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.trackTerminalCommands%"
+        },
+        "petTamagochi.buildCommandPattern": {
+          "type": "string",
+          "default": "build|compile|tsc|webpack|vite|esbuild|rollup|make|cargo|dotnet|mvn|gradle|pytest|test|lint|check|сборк|компил",
+          "description": "%configuration.buildCommandPattern%"
+        },
+        "petTamagochi.countAllTasks": {
+          "type": "boolean",
+          "default": false,
+          "description": "%configuration.countAllTasks%"
+        },
+        "petTamagochi.maxLinesPerChange": {
+          "type": "number",
+          "default": 30,
+          "minimum": 1,
+          "maximum": 500,
+          "description": "%configuration.maxLinesPerChange%"
+        },
+        "petTamagochi.reducedMotion": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "enumDescriptions": [
+            "%configuration.reducedMotion.auto%",
+            "%configuration.reducedMotion.on%",
+            "%configuration.reducedMotion.off%"
+          ],
+          "default": "auto",
+          "description": "%configuration.reducedMotion%"
+        },
+        "petTamagochi.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.showStatusBar%"
+        },
+        "petTamagochi.notifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.notifications%"
+        },
+        "petTamagochi.debug": {
+          "type": "boolean",
+          "default": false,
+          "description": "%configuration.debug%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "check": "tsc --noEmit -p ./",
+    "test": "npm run compile && node --test out/test/*.test.js",
+    "sprites": "node tools/generate-sprites.js",
+    "preview": "node tools/make-preview.js",
+    "package": "vsce package --no-dependencies",
+    "pretest": "npm run check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.93.0",
+    "@vscode/vsce": "^3.2.1",
+    "typescript": "^5.7.2"
+  }
+}

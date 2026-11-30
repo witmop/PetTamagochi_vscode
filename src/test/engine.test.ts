@@ -1,0 +1,264 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { advance, applyEvent } from '../core/engine';
+import { normalizeState } from '../core/normalize';
+import { displayMood, titleForLevel, xpForNextLevel } from '../core/progression';
+import { createPetState, dayKey, type EngineSettings, type PetState } from '../core/types';
+
+const settings: EngineSettings = {
+  idleSleepMinutes: 5,
+  decayEnabled: true,
+  maxLinesPerChange: 30,
+};
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+
+function fresh(now = Date.now()): PetState {
+  const state = createPetState('Тест', now);
+  return { ...state, lastTick: now, lastActivity: now };
+}
+
+test('successful build feeds the pet, grants XP, snacks and an achievement', () => {
+  const now = Date.now();
+  const state = fresh(now);
+  const result = applyEvent(state, { type: 'buildSuccess' }, settings, now);
+
+  assert.equal(result.state.totalBuilds, 1);
+  assert.ok(result.state.satiety > state.satiety);
+  assert.ok(result.state.happiness > state.happiness);
+  assert.equal(result.state.snacks, state.snacks + 2);
+  assert.equal(result.effects.reaction, 'buildSuccess');
+  assert.equal(result.effects.ate, true);
+  assert.equal(result.state.mood, 'eating');
+  assert.ok(result.state.achievements.includes('first-build'));
+  assert.ok(result.state.xp > 0);
+});
+
+test('XP levels up the pet and grants a bonus snack', () => {
+  const now = Date.now();
+  const state = { ...fresh(now), xp: xpForNextLevel(1) - 5, snacks: 0 };
+  const result = applyEvent(state, { type: 'buildSuccess' }, settings, now);
+
+  assert.equal(result.state.level, 2);
+  assert.equal(result.effects.levelUps, 1);
+  assert.ok(result.state.snacks >= 3);
+  assert.ok(result.state.achievements.includes('first-build'));
+  assert.equal(titleForLevel(result.state.level), 'Малыш');
+});
+
+test('failed build makes the pet sad but never kills it', () => {
+  const now = Date.now();
+  const state = { ...fresh(now), happiness: 4 };
+  const result = applyEvent(state, { type: 'buildFailure' }, settings, now);
+
+  assert.equal(result.state.happiness, 0);
+  assert.equal(result.state.totalFailures, 1);
+  assert.equal(displayMood(result.state, now), 'sad');
+  assert.doesNotThrow(() => applyEvent(result.state, { type: 'buildFailure' }, settings, now + 1_000));
+  assert.ok(result.state.happiness >= 0);
+  assert.ok(result.state.energy >= 0);
+});
+
+test('typing wakes a sleeping pet and counts lines and characters', () => {
+  const now = Date.now();
+  const state = { ...fresh(now), sleeping: true, mood: 'sleeping' as const, lastActivity: now - 10 * MINUTE };
+  const result = applyEvent(state, { type: 'typing', lines: 3, chars: 120 }, settings, now);
+
+  assert.equal(result.state.sleeping, false);
+  assert.equal(result.effects.woke, true);
+  assert.equal(result.state.totalLines, 3);
+  assert.equal(result.state.totalChars, 120);
+  assert.ok(result.state.satiety > state.satiety);
+  assert.ok(result.state.xp > 0);
+});
+
+test('typing enough code earns a snack', () => {
+  const now = Date.now();
+  const state = { ...fresh(now), linesSinceSnack: 24 };
+  const result = applyEvent(state, { type: 'typing', lines: 12, chars: 0 }, settings, now);
+
+  assert.equal(result.state.snacks, state.snacks + 1);
+  assert.equal(result.effects.snackEarned, 1);
+  assert.ok(result.state.linesSinceSnack < 32);
+});
+
+test('idle pet falls asleep after the configured threshold and regenerates energy', () => {
+  const now = Date.now();
+  const state = {
+    ...fresh(now - MINUTE),
+    lastActivity: now - 6 * MINUTE,
+    energy: 40,
+    satiety: 60,
+  };
+  const result = advance(state, now, settings);
+
+  assert.equal(result.state.sleeping, true);
+  assert.equal(result.effects.slept, true);
+  assert.equal(result.state.mood, 'sleeping');
+  assert.ok(result.state.energy > 40);
+});
+
+test('sleeping pet stays asleep over time and recovers happiness', () => {
+  const now = Date.now();
+  const state = {
+    ...fresh(now),
+    sleeping: true,
+    mood: 'sleeping' as const,
+    energy: 40,
+    happiness: 30,
+    lastActivity: now - 60 * MINUTE,
+  };
+  const result = advance(state, now + 30 * MINUTE, settings);
+
+  assert.equal(result.state.sleeping, true);
+  assert.ok(result.state.energy > 40);
+  assert.ok(result.state.happiness > 30);
+});
+
+test('manual sleep and wake update the pet and give a nap achievement', () => {
+  const now = Date.now();
+  const slept = applyEvent(fresh(now), { type: 'sleep' }, settings, now);
+  assert.equal(slept.state.sleeping, true);
+  assert.equal(slept.state.naps, 1);
+  assert.ok(slept.state.achievements.includes('first-nap'));
+
+  const woke = applyEvent(slept.state, { type: 'wake' }, settings, now + 1_000);
+  assert.equal(woke.state.sleeping, false);
+  assert.equal(woke.effects.woke, true);
+});
+
+test('feeding consumes one snack and does nothing when the bowl is empty', () => {
+  const now = Date.now();
+  const fed = applyEvent({ ...fresh(now), snacks: 1 }, { type: 'feed' }, settings, now);
+  assert.equal(fed.state.snacks, 0);
+  assert.equal(fed.state.treatsEaten, 1);
+  assert.equal(fed.effects.ate, true);
+
+  const empty = applyEvent({ ...fresh(now), snacks: 0 }, { type: 'feed' }, settings, now);
+  assert.equal(empty.state.snacks, 0);
+  assert.equal(empty.effects.noSnacks, true);
+  assert.equal(empty.state.treatsEaten, 0);
+});
+
+test('petting gives XP once, rapid petting still makes the pet happy but cannot farm XP', () => {
+  const now = Date.now();
+  const first = applyEvent(fresh(now), { type: 'pet' }, settings, now);
+  assert.equal(first.state.xp, 2);
+  assert.equal(first.state.mood, 'loving');
+
+  const rapid = applyEvent(first.state, { type: 'pet' }, settings, now + 1_000);
+  assert.equal(rapid.state.xp, first.state.xp);
+  assert.ok(rapid.state.happiness >= first.state.happiness);
+});
+
+test('decay is clamped and can never produce negative meters', () => {
+  const now = Date.now();
+  const state = {
+    ...fresh(now),
+    satiety: 1,
+    energy: 1,
+    happiness: 0,
+    lastActivity: now - 5 * MINUTE,
+  };
+  const result = advance(state, now + 12 * 60 * MINUTE, settings);
+
+  assert.ok(result.state.satiety >= 0);
+  assert.ok(result.state.energy >= 0);
+  assert.ok(result.state.happiness >= 0);
+  assert.ok(result.state.satiety <= 100);
+  assert.ok(result.state.energy <= 100);
+  assert.ok(result.state.happiness <= 100);
+});
+
+test('streak grows on consecutive days and comebacks unlock after a gap', () => {
+  const day1 = new Date(2026, 0, 1, 12, 0, 0).getTime();
+  const state = fresh(day1);
+  const day2 = day1 + DAY;
+  const next = applyEvent(state, { type: 'typing', lines: 1, chars: 10 }, settings, day2);
+  assert.equal(next.state.streakDays, 2);
+  assert.equal(next.state.bestStreak, 2);
+
+  const muchLater = day1 + 5 * DAY;
+  const comeback = applyEvent(next.state, { type: 'typing', lines: 1, chars: 10 }, settings, muchLater);
+  assert.equal(comeback.state.streakDays, 1);
+  assert.equal(comeback.state.comebacks, 1);
+  assert.ok(comeback.state.achievements.includes('comeback'));
+});
+
+test('dayKey is local and stable', () => {
+  const timestamp = new Date(2026, 10, 30, 23, 59).getTime();
+  assert.equal(dayKey(timestamp), '2026-11-30');
+});
+
+test('normalizeState repairs corrupt saves and enforces limits', () => {
+  const now = Date.now();
+  const raw = {
+    name: '   ',
+    level: 1_000,
+    satiety: 999,
+    energy: -50,
+    happiness: Number.NaN,
+    snacks: 500,
+    xp: -10,
+    totalLines: -5,
+    achievements: ['first-build', 'not-a-real-achievement'],
+    mood: 'dancing',
+    sleeping: 'yes',
+    lastTick: now + 999_999,
+  };
+  const state = normalizeState(raw, now, 'Резерв');
+
+  assert.equal(state.name, 'Резерв');
+  assert.equal(state.level, 99);
+  assert.equal(state.satiety, 100);
+  assert.equal(state.energy, 0);
+  assert.equal(state.happiness, 74);
+  assert.equal(state.snacks, 12);
+  assert.equal(state.xp, 0);
+  assert.equal(state.totalLines, 0);
+  assert.equal(state.sleeping, false);
+  assert.equal(state.mood, 'idle');
+  assert.ok(state.lastTick <= now);
+  assert.ok(state.achievements.includes('first-build'));
+  assert.ok(state.achievements.includes('level-5'));
+  assert.ok(!state.achievements.includes('not-a-real-achievement' as never));
+});
+
+test('normalizeState creates a pet from an empty save', () => {
+  const state = normalizeState(undefined, 123, 'Моти');
+  assert.equal(state.name, 'Моти');
+  assert.equal(state.level, 1);
+  assert.ok(state.satiety > 0);
+  assert.ok(state.energy > 0);
+  assert.ok(state.happiness > 0);
+});
+
+test('displayMood prioritises sleeping, transient moods and sadness', () => {
+  const now = Date.now();
+  const base = { ...fresh(now), happiness: 90, satiety: 90 };
+  assert.equal(displayMood(base, now), 'happy');
+
+  const sad = { ...base, happiness: 10 };
+  assert.equal(displayMood(sad, now), 'sad');
+
+  const sleeping = { ...base, sleeping: true };
+  assert.equal(displayMood(sleeping, now), 'sleeping');
+
+  const eating = { ...base, mood: 'eating' as const, moodUntil: now + 5_000 };
+  assert.equal(displayMood(eating, now), 'eating');
+});
+
+test('events do not mutate the previous state object', () => {
+  const now = Date.now();
+  const state = fresh(now);
+  const snapshot = JSON.stringify(state);
+  applyEvent(state, { type: 'buildSuccess' }, settings, now);
+  assert.equal(JSON.stringify(state), snapshot);
+});
+
+test('level thresholds grow with level', () => {
+  assert.ok(xpForNextLevel(2) > xpForNextLevel(1));
+  assert.ok(xpForNextLevel(10) > xpForNextLevel(9));
+  assert.equal(titleForLevel(10), 'Сеньор');
+});

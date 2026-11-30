@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] — 2026-11-30
+
+### Added
+
+- Pixel-art pet in the activity bar sidebar, plus an optional editor panel.
+- Feeding from typed code, successful VS Code tasks and terminal builds detected
+  through shell integration.
+- Satiety, energy and happiness meters with gradual decay; the pet never dies,
+  it only gets sad and recovers after a nap.
+- Automatic sleep after a configurable idle period, manual sleep/wake, and
+  energy restoration while sleeping.
+- XP, levels, titles, 19 achievements, daily streaks and lifelong statistics.
+- Treats earned from code and builds, plus manual feeding and petting.
+- Status bar item with mood, name and satiety.
+- Webview built with plain HTML/CSS/JS and an SVG sprite sheet; only CSS
+  keyframe animations, with reduced-motion, hidden-view and sleeping pauses.
+- Localized package metadata (English and Russian).
+- Offline progress simulation capped at 12 hours, corrupt-save normalization and
+  Settings Sync support through `globalState`.
+
+[0.1.0]: https://github.com/witmop/PetTamagochi_vscode/releases/tag/v0.1.0
