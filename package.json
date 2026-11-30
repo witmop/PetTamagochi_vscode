@@ -234,6 +234,7 @@
     "watch": "tsc -watch -p ./",
     "check": "tsc --noEmit -p ./",
     "test": "npm run compile && node --test out/test/*.test.js",
+    "smoke": "npm run compile && node tools/smoke-host.js",
     "sprites": "node tools/generate-sprites.js",
     "preview": "node tools/make-preview.js",
     "package": "vsce package --no-dependencies",

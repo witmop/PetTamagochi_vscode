@@ -1,5 +1,7 @@
 # Питомец-тамагочи для VS Code 🐾
 
+[![CI](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/ci.yml/badge.svg)](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/ci.yml)
+
 Уютный пиксельный питомец, который живёт в боковой панели VS Code. Он ест
 написанный код и успешные сборки, спит, когда вы отвлеклись, мурчит от
 поглаживаний и иногда грустит из-за красных тестов. Но никогда не умирает.
@@ -146,7 +148,7 @@ src/
   ui/              sidebar/panel, строка состояния, HTML webview
   extension.ts     активация и команды
 media/             CSS, JS, SVG-спрайт и иконки
-tools/             генератор спрайтов и статичного preview
+tools/             генератор спрайтов, статичный preview и smoke-тест хоста
 src/test/          юнит-тесты игрового движка
 ```
 
@@ -154,6 +156,7 @@ src/test/          юнит-тесты игрового движка
 npm install
 npm run check      # проверка типов
 npm test           # типы + компиляция + 18 тестов движка
+npm run smoke      # 22 проверки extension host на мок-версии vscode
 npm run sprites    # перегенерировать media/pet-sprite.svg
 npm run preview    # перегенерировать docs/preview.html из реального webview
 npm run package    # собрать .vsix

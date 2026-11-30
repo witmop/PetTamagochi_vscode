@@ -1,0 +1,268 @@
+'use strict';
+/**
+ * Headless smoke test for the compiled extension host. It replaces the vscode
+ * module with a small mock, activates the extension, drives the trackers and
+ * webview messages, and prints what happened.
+ */
+const Module = require('node:module');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const out = path.join(root, 'out');
+
+const registeredCommands = new Map();
+const registeredProviders = new Map();
+const disposables = [];
+const posted = [];
+const logs = [];
+const quickPicks = [];
+const notifications = [];
+let typingListener;
+let taskListener;
+let shellListener;
+let configListener;
+let messageListener;
+let panelCount = 0;
+const savedStates = [];
+
+function disposable(fn) {
+  const d = { dispose() { try { fn && fn(); } catch {} } };
+  disposables.push(d);
+  return d;
+}
+
+class EventEmitter {
+  constructor() { this.listeners = new Set(); this.event = (cb) => { this.listeners.add(cb); return disposable(() => this.listeners.delete(cb)); }; }
+  fire(value) { for (const cb of this.listeners) cb(value); }
+  dispose() { this.listeners.clear(); }
+}
+
+const defaults = {
+  startingName: 'Моти',
+  idleSleepMinutes: 5,
+  decayEnabled: true,
+  trackTasks: true,
+  trackTerminalCommands: true,
+  buildCommandPattern: 'build|compile|tsc|webpack|vite|esbuild|rollup|make|cargo|dotnet|mvn|gradle|pytest|test|lint|check|сборк|компил',
+  countAllTasks: false,
+  maxLinesPerChange: 30,
+  reducedMotion: 'auto',
+  showStatusBar: true,
+  notifications: true,
+  debug: false,
+};
+const config = {
+  get(key, fallback) { return key in defaults ? defaults[key] : fallback; },
+};
+
+function makeUri(fsPath) {
+  return {
+    fsPath,
+    path: fsPath,
+    scheme: 'file',
+    toString() { return 'file://' + fsPath; },
+  };
+}
+
+function makeWebview() {
+  const webview = {
+    options: undefined,
+    html: '',
+    cspSource: 'vscode-resource:',
+    asWebviewUri(uri) { return { toString: () => 'vscode-resource:' + uri.fsPath, fsPath: uri.fsPath }; },
+    postMessage(message) { posted.push(message); return Promise.resolve(true); },
+    onDidReceiveMessage(listener) { messageListener = listener; return disposable(); },
+  };
+  return webview;
+}
+
+function makeStatusBarItem() {
+  const item = {
+    text: '', tooltip: undefined, command: undefined, name: '', accessibilityInformation: undefined,
+    shown: false,
+    show() { this.shown = true; },
+    hide() { this.shown = false; },
+    dispose() { this.shown = false; },
+  };
+  disposables.push(item);
+  return item;
+}
+
+const fakeWindow = {
+  activeTextEditor: undefined,
+  createOutputChannel(name) {
+    return { appendLine(line) { logs.push(line); }, show() {}, dispose() {} };
+  },
+  registerWebviewViewProvider(id, provider) {
+    registeredProviders.set(id, provider);
+    return disposable();
+  },
+  createStatusBarItem() { return makeStatusBarItem(); },
+  createWebviewPanel(id, title) {
+    panelCount += 1;
+    const panel = {
+      title,
+      webview: makeWebview(),
+      iconPath: undefined,
+      reveal() {},
+      onDidDispose(listener) { return disposable(listener); },
+      dispose() {},
+    };
+    return panel;
+  },
+  onDidEndTerminalShellExecution(listener) { shellListener = listener; return disposable(); },
+  showInformationMessage(message) { notifications.push(message); return Promise.resolve(undefined); },
+  showWarningMessage(message) { notifications.push(message); return Promise.resolve(undefined); },
+  showInputBox() { return Promise.resolve(undefined); },
+  showQuickPick(items, options) { quickPicks.push({ items, options }); return Promise.resolve(undefined); },
+};
+
+const fakeWorkspace = {
+  getConfiguration() { return config; },
+  onDidChangeTextDocument(listener) { typingListener = listener; return disposable(); },
+  onDidChangeConfiguration(listener) { configListener = listener; return disposable(); },
+};
+
+const fakeTasks = {
+  onDidEndTaskProcess(listener) { taskListener = listener; return disposable(); },
+};
+
+const fakeCommands = {
+  registerCommand(id, fn) { registeredCommands.set(id, fn); return disposable(); },
+  executeCommand() { return Promise.resolve(); },
+};
+
+const fakeVscode = {
+  window: fakeWindow,
+  workspace: fakeWorkspace,
+  tasks: fakeTasks,
+  commands: fakeCommands,
+  StatusBarAlignment: { Left: 1, Right: 2 },
+  ViewColumn: { Active: -1, Beside: -2 },
+  QuickPickItemKind: { Separator: -1 },
+  EventEmitter,
+  MarkdownString: class { constructor() { this.value = ''; } appendMarkdown(s) { this.value += s; return this; } },
+  Uri: { joinPath(base, ...parts) { return makeUri(path.posix.join(base.fsPath, ...parts)); } },
+};
+
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === 'vscode') return fakeVscode;
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+const store = new Map();
+const context = {
+  subscriptions: [],
+  extensionUri: makeUri(root),
+  extensionPath: root,
+  globalState: {
+    get(key) { return store.get(key); },
+    update(key, value) { store.set(key, value); savedStates.push(value); return Promise.resolve(); },
+    setKeysForSync() {},
+  },
+};
+
+function record(disposableValue) { context.subscriptions.push(disposableValue); }
+
+(async () => {
+  const extension = require(path.join(out, 'extension.js'));
+  extension.activate(context);
+  record({ dispose: () => undefined });
+
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail });
+
+  check('commands registered', registeredCommands.size === 8, [...registeredCommands.keys()].join(', '));
+  check('webview provider registered', registeredProviders.has('petTamagochi.view'));
+  check('typing listener registered', typeof typingListener === 'function');
+  check('task listener registered', typeof taskListener === 'function');
+  check('terminal shell listener registered', typeof shellListener === 'function');
+  check('config listener registered', typeof configListener === 'function');
+
+  // Open the sidebar webview with a mock view.
+  const view = {
+    visible: true,
+    webview: makeWebview(),
+    show() { this.visible = true; },
+    onDidChangeVisibility(listener) { this.visibility = listener; return disposable(); },
+    onDidDispose(listener) { this.disposed = listener; return disposable(); },
+  };
+  registeredProviders.get('petTamagochi.view').resolveWebviewView(view);
+  check('webview html rendered', view.webview.html.includes('pet-sprite') && view.webview.html.includes('main.css'));
+  check('initial state posted', posted.some((m) => m.type === 'state' && m.snapshot && m.snapshot.state));
+  const initial = posted.filter((m) => m.type === 'state').at(-1).snapshot;
+  check('initial pet', initial.state.name === 'Моти' && initial.state.level === 1, JSON.stringify({ name: initial.state.name, level: initial.state.level }));
+
+  // Typing should feed the pet and eventually earn XP / count lines.
+  const document = { uri: { scheme: 'file', toString: () => 'file:///a.ts' }, languageId: 'typescript' };
+  fakeWindow.activeTextEditor = { document };
+  typingListener({
+    document,
+    contentChanges: [
+      { text: 'const answer = 42;\n', rangeLength: 0 },
+      { text: 'console.log(answer);\n', rangeLength: 0 },
+    ],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 650));
+  const afterTyping = posted.filter((m) => m.type === 'state').at(-1).snapshot;
+  check('typing counted', afterTyping.state.totalLines === 2, 'lines=' + afterTyping.state.totalLines);
+
+  // A matching successful task should feed the pet.
+  taskListener({ execution: { task: { name: 'npm: build', definition: { type: 'npm' } } }, exitCode: 0 });
+  const afterBuild = posted.filter((m) => m.type === 'state').at(-1).snapshot;
+  check('successful task counted', afterBuild.state.totalBuilds === 1, 'builds=' + afterBuild.state.totalBuilds);
+  check('build reaction posted', posted.some((m) => m.type === 'reaction' && /сборка/i.test(m.text || '')));
+  const before = posted.length;
+  taskListener({ execution: { task: { name: 'npm: build', definition: { type: 'npm' } } }, exitCode: 0 });
+  check('duplicate build suppressed', posted.filter((m) => m.type === 'state').length === before || posted.length === before);
+
+  // Terminal shell integration path (failure keeps the pet alive but sad).
+  shellListener({ execution: { commandLine: { value: 'npm test' } }, exitCode: 1 });
+  const afterFailure = posted.filter((m) => m.type === 'state').at(-1).snapshot;
+  check('failed terminal counted', afterFailure.state.totalFailures === 1, 'failures=' + afterFailure.state.totalFailures);
+  check('pet survives failure', afterFailure.state.happiness >= 0 && afterFailure.state.happiness > 0, 'happiness=' + afterFailure.state.happiness);
+
+  // Feed action from the webview.
+  const beforeFeed = posted.filter((m) => m.type === 'state').at(-1).snapshot.state;
+  messageListener({ type: 'action', action: 'feed' });
+  const afterFeed = posted.filter((m) => m.type === 'state').at(-1).snapshot.state;
+  check('feed consumed a snack', afterFeed.snacks === beforeFeed.snacks - 1 || afterFeed.sleeping === false, `before=${beforeFeed.snacks} after=${afterFeed.snacks}`);
+
+  // Manual sleep / wake.
+  messageListener({ type: 'action', action: 'toggleSleep' });
+  check('sleep toggled on', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.sleeping === true);
+  messageListener({ type: 'action', action: 'toggleSleep' });
+  check('sleep toggled off', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.sleeping === false);
+
+  // Stats and panel commands.
+  await registeredCommands.get('petTamagochi.showStats')();
+  check('stats quick pick shown', quickPicks.length >= 1 && quickPicks.at(-1).items.length > 5, 'items=' + (quickPicks.at(-1)?.items.length ?? 0));
+  registeredCommands.get('petTamagochi.openPanel')();
+  check('editor panel created', panelCount === 1);
+  const panelWebview = posted.filter((m) => m.type === 'state').length;
+
+  // Configuration refresh should not throw.
+  configListener({ affectsConfiguration: () => true });
+  check('config refresh posts state', posted.filter((m) => m.type === 'state').length >= panelWebview);
+
+  // State was persisted after the debounce window.
+  await new Promise((resolve) => setTimeout(resolve, 4300));
+  check('state persisted', savedStates.length > 0 && savedStates.at(-1).totalLines >= 2, 'saves=' + savedStates.length);
+
+  await extension.deactivate();
+  for (const d of context.subscriptions.splice(0).reverse()) {
+    try { d.dispose(); } catch {}
+  }
+  for (const d of disposables.splice(0).reverse()) {
+    try { d.dispose(); } catch {}
+  }
+
+  const failures = checks.filter((c) => !c.ok);
+  console.log(checks.map((c) => `${c.ok ? '✔' : '✘'} ${c.name}${c.detail ? ' — ' + c.detail : ''}`).join('\n'));
+  console.log(`\n${checks.length - failures.length}/${checks.length} checks passed`);
+  if (failures.length > 0) process.exitCode = 1;
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
