@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { ACHIEVEMENTS, achievementById } from '../core/achievements';
 import { moodLabel } from '../core/progression';
-import type { AchievementId } from '../core/types';
+import { PET_SPECIES, speciesInfo } from '../core/species';
+import type { AchievementId, PetSpecies } from '../core/types';
 import type { PetController, PetSnapshot, PetUpdate } from '../petController';
 import { readSettings } from '../petSettings';
 import { renderPetHtml } from './webviewContent';
@@ -10,6 +11,10 @@ interface Reaction {
   text: string;
   fx?: 'celebrate' | 'hearts' | 'sad' | 'sleep' | 'shake';
   duration?: number;
+}
+
+interface SpeciesPickItem extends vscode.QuickPickItem {
+  species: PetSpecies;
 }
 
 interface IncomingMessage {
@@ -118,6 +123,7 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
   async showStats(): Promise<void> {
     const snapshot = this.controller.getSnapshot();
     const state = snapshot.state;
+    const character = speciesInfo(state.species);
     const unlocked = state.achievements
       .map((id) => achievementById(id))
       .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
@@ -126,6 +132,11 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
       {
         label: '$(heart) Настроение',
         description: `${moodLabel(snapshot.displayMood)} · ${Math.round(state.happiness)}%`,
+      },
+      {
+        label: '$(sparkle) Персонаж',
+        description: `${character.name} · ${character.tagline}`,
+        detail: character.description,
       },
       {
         label: '$(symbol-color) Сытость',
@@ -213,8 +224,37 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
     if (this.controller.rename(value)) {
       const name = this.controller.pet.name;
       this.updatePanelTitle();
-      this.broadcastReaction({ text: `Теперь меня зовут ${name}. Мур!`, fx: 'hearts' });
+      const text = this.isPenguin()
+        ? `Теперь меня зовут ${name}. Кра!`
+        : `Теперь меня зовут ${name}. Мур!`;
+      this.broadcastReaction({ text, fx: 'hearts' });
     }
+  }
+
+  async chooseSpecies(): Promise<void> {
+    const current = this.controller.pet.species;
+    const items: SpeciesPickItem[] = PET_SPECIES.map((species) => ({
+      label: `${species.id === current ? '$(check)' : '$(circle-outline)'} ${species.name}`,
+      description: species.id === current ? `${species.tagline} · сейчас` : species.tagline,
+      detail: species.description,
+      species: species.id,
+    }));
+
+    const picked = await vscode.window.showQuickPick(items, {
+      title: 'Кто будет жить с тобой?',
+      placeHolder: 'Выбери персонажа (Esc — оставить текущего)',
+      matchOnDescription: true,
+      ignoreFocusOut: true,
+    });
+    if (!picked || !this.controller.changeSpecies(picked.species)) {
+      return;
+    }
+
+    const text =
+      picked.species === 'penguin'
+        ? 'Кра-кра! Теперь я Пингвинчик. Спасибо, что выбрал меня!'
+        : 'Мур! Теперь я снова Моти. Спасибо, что выбрал меня!';
+    this.broadcastReaction({ text, fx: 'celebrate', duration: 7_000 });
   }
 
   async resetPet(): Promise<void> {
@@ -228,7 +268,10 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
     }
     await this.controller.reset();
     this.updatePanelTitle();
-    this.broadcastReaction({ text: 'Привет! Давай знакомиться заново. Я — твой новый питомец!', fx: 'celebrate' });
+    const text = this.isPenguin()
+      ? 'Привет! Давай знакомиться заново. Я — твой новый пингвинчик!'
+      : 'Привет! Давай знакомиться заново. Я — твой новый питомец!';
+    this.broadcastReaction({ text, fx: 'celebrate' });
   }
 
   dispose(): void {
@@ -298,6 +341,9 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
       case 'rename':
         await this.renamePet();
         break;
+      case 'species':
+        await this.chooseSpecies();
+        break;
       case 'reset':
         await this.resetPet();
         break;
@@ -334,6 +380,10 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
     }
   }
 
+  private isPenguin(): boolean {
+    return this.controller.pet.species === 'penguin';
+  }
+
   private reactionFor(update: PetUpdate): Reaction | undefined {
     const effects = update.effects;
     const state = update.snapshot.state;
@@ -368,11 +418,20 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
           fx: 'sad',
         };
       case 'feed':
-        return { text: 'Спасибо! Очень вкусно. Мур-мур.', fx: 'hearts' };
+        return this.isPenguin()
+          ? { text: 'Кра-кра! Очень вкусно. Спасибо!', fx: 'hearts' }
+          : { text: 'Спасибо! Очень вкусно. Мур-мур.', fx: 'hearts' };
       case 'pet':
-        return { text: 'Мур-мур-мур…', fx: 'hearts' };
+        return this.isPenguin()
+          ? { text: 'Кра… ещё раз погладь, пожалуйста.', fx: 'hearts' }
+          : { text: 'Мур-мур-мур…', fx: 'hearts' };
       case 'sleep':
-        return { text: 'Я немного вздремну. Разбуди меня, когда будешь писать код.', duration: 6_000 };
+        return {
+          text: this.isPenguin()
+            ? 'Я немного вздремну на льдине. Разбуди меня, когда будешь писать код.'
+            : 'Я немного вздремну. Разбуди меня, когда будешь писать код.',
+          duration: 6_000,
+        };
       case 'wake':
         return { text: 'Я проснулся! Что мы пишем?', fx: 'hearts' };
       default:

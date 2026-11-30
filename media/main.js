@@ -20,6 +20,7 @@
   const petBtn = byId('petBtn');
   const sleepBtn = byId('sleepBtn');
   const sleepLabel = byId('sleepLabel');
+  const speciesBtn = byId('speciesBtn');
   const statsBtn = byId('statsBtn');
   const settingsBtn = byId('settingsBtn');
   const hint = byId('hint');
@@ -95,6 +96,50 @@
     ],
   };
 
+  const penguinPhrases = {
+    idle: [
+      'Что пишем сегодня? Я уже на льдине.',
+      'Кра! Я слежу за твоим кодом.',
+      'Ещё немного строк — и будет рыбка.',
+      'Не забудь сохранить файл. И меня покормить.',
+      'На льдине тепло, когда ты рядом.',
+      'Я верю: этот баг уже почти побеждён.',
+      'Покажи, что ты пишешь? Кра!',
+    ],
+    happy: [
+      'Кра-кра! Отличный день для рефакторинга.',
+      'Столько вкусных сборок!',
+      'Я горжусь тобой. И немного собой.',
+      'Настроение — зелёный тест!',
+      'Ещё чуть-чуть, и я стану легендой.',
+    ],
+    eating: [
+      'Ням-ням-ням…',
+      'Строки кода — мои любимые макароны.',
+      'Ещё одну успешную компиляцию, пожалуйста.',
+      'Хрум! Этот код хорошо прожарился.',
+      'Спасибо, было очень вкусно. Кра!',
+    ],
+    sleeping: [
+      'Z-z-z…',
+      'Я не сплю. Я медитирую на код.',
+      'Тише… во сне я вижу зелёные тесты.',
+      'Разбуди меня, когда будешь писать код.',
+    ],
+    sad: [
+      'Сборка упала… но мы не сдадимся.',
+      'Мне немного грустно. Напиши что-нибудь хорошее.',
+      'Может, перекусим? Я верю в тебя.',
+      'Ошибки — это просто непослушные пиксели.',
+    ],
+    loving: [
+      'Кра-кра-кра…',
+      'Ты лучший программист на свете. Я проверял.',
+      'Ещё раз погладь, пожалуйста.',
+      'Тёплые ладошки — лучшая награда.',
+    ],
+  };
+
   const moodLabels = {
     idle: 'Питомец в порядке',
     happy: 'Питомец счастлив',
@@ -127,7 +172,11 @@
   }
 
   function pickPhrase(mood) {
-    const list = phrases[mood] || phrases.idle;
+    const current =
+      snapshot && snapshot.state && snapshot.state.species === 'penguin'
+        ? penguinPhrases
+        : phrases;
+    const list = current[mood] || current.idle || phrases.idle;
     if (list.length === 1) {
       return list[0];
     }
@@ -193,10 +242,13 @@
 
     applyMotionMode(data.settings && data.settings.reducedMotion);
     app.dataset.mood = mood;
+    const species = state.species === 'penguin' ? 'penguin' : 'mochi';
+    app.dataset.species = species;
     app.dataset.levelTier = state.level >= 20 ? 'legend' : state.level >= 10 ? 'senior' : 'junior';
     app.classList.toggle('sleeping', Boolean(state.sleeping));
 
     sprite.dataset.mood = mood;
+    sprite.dataset.species = species;
     sprite.setAttribute(
       'aria-label',
       state.sleeping
@@ -370,6 +422,7 @@
   });
 
   statsBtn.addEventListener('click', () => postAction('stats'));
+  speciesBtn.addEventListener('click', () => postAction('species'));
   settingsBtn.addEventListener('click', () => postAction('settings'));
 
   window.addEventListener('message', (event) => {

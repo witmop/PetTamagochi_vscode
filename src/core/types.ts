@@ -8,6 +8,8 @@ export const STATE_VERSION = 1;
 
 export type Mood = 'idle' | 'happy' | 'eating' | 'sleeping' | 'sad' | 'loving';
 
+export type PetSpecies = 'mochi' | 'penguin';
+
 export type AchievementId =
   | 'first-line'
   | 'lines-100'
@@ -32,6 +34,8 @@ export type AchievementId =
 export interface PetState {
   version: number;
   name: string;
+  /** Which character sprite is shown. The personal name is independent. */
+  species: PetSpecies;
 
   level: number;
   /** XP accumulated inside the current level. */
@@ -125,10 +129,15 @@ export const MAX_SNACKS = 12;
 
 export const DEFAULT_ACHIEVEMENTS: AchievementId[] = [];
 
-export function createPetState(name = 'Моти', now = Date.now()): PetState {
+export function createPetState(
+  name = 'Моти',
+  now = Date.now(),
+  species: PetSpecies = 'mochi',
+): PetState {
   return {
     version: STATE_VERSION,
     name,
+    species,
     level: 1,
     xp: 0,
     satiety: 78,

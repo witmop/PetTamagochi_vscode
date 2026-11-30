@@ -111,6 +111,12 @@
         "icon": "$(edit)"
       },
       {
+        "command": "petTamagochi.chooseSpecies",
+        "title": "%command.chooseSpecies%",
+        "category": "%command.category%",
+        "icon": "$(sparkle)"
+      },
+      {
         "command": "petTamagochi.reset",
         "title": "%command.reset%",
         "category": "%command.category%",
@@ -135,9 +141,14 @@
           "group": "navigation@3"
         },
         {
-          "command": "petTamagochi.openPanel",
+          "command": "petTamagochi.chooseSpecies",
           "when": "view == petTamagochi.view",
           "group": "navigation@4"
+        },
+        {
+          "command": "petTamagochi.openPanel",
+          "when": "view == petTamagochi.view",
+          "group": "navigation@5"
         }
       ],
       "commandPalette": [

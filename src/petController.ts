@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { advance, applyEvent } from './core/engine';
 import { displayMood, titleForLevel, xpForNextLevel } from './core/progression';
+import { isPetSpecies, speciesInfo } from './core/species';
 import {
   createPetState,
   MAX_SNACKS,
@@ -8,6 +9,7 @@ import {
   type Mood,
   type PetEffects,
   type PetEvent,
+  type PetSpecies,
   type PetState,
 } from './core/types';
 import type { PetStore } from './petStore';
@@ -110,9 +112,22 @@ export class PetController implements vscode.Disposable {
     return true;
   }
 
+  changeSpecies(species: PetSpecies): boolean {
+    if (!isPetSpecies(species) || species === this.state.species) {
+      return false;
+    }
+    this.state = { ...this.state, species };
+    this.dirty = true;
+    this.scheduleSave();
+    this.refresh();
+    this.log(`Персонаж изменён: ${speciesInfo(species).name}.`);
+    return true;
+  }
+
   async reset(): Promise<void> {
     const settings = this.settingsProvider();
-    this.state = createPetState(settings.startingName, Date.now());
+    // Keep the chosen character; only the progress is reset.
+    this.state = createPetState(settings.startingName, Date.now(), this.state.species);
     this.dirty = true;
     await this.flush();
     this.refresh();

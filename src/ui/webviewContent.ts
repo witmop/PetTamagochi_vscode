@@ -70,10 +70,13 @@ export function renderPetHtml(webview: vscode.Webview, extensionUri: vscode.Uri)
       <symbol id="i-clock" viewBox="0 0 16 16">
         <path fill="currentColor" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 2a5 5 0 1 1 0 10A5 5 0 0 1 8 3Zm-.5 2v3.5l2.8 1.6.7-1.2-2.5-1.4V5h-1Z" />
       </symbol>
+      <symbol id="i-swap" viewBox="0 0 16 16">
+        <path fill="currentColor" d="M2 3h9V1l4 3-4 3V5H2V3Zm12 10H5v2l-4-3 4-3v2h9v2Z" />
+      </symbol>
     </defs>
   </svg>
 
-  <main class="app" id="app" data-mood="idle" data-motion="auto">
+  <main class="app" id="app" data-mood="idle" data-motion="auto" data-species="mochi">
     <header class="topbar">
       <div class="identity">
         <span class="pet-name" id="petName">Моти</span>
@@ -103,7 +106,7 @@ export function renderPetHtml(webview: vscode.Webview, extensionUri: vscode.Uri)
 
       <div class="pet-area" id="petArea">
         <div class="pet-shadow" aria-hidden="true"></div>
-        <button type="button" class="pet-sprite" id="petSprite" data-mood="idle" aria-label="Погладить питомца"></button>
+        <button type="button" class="pet-sprite" id="petSprite" data-mood="idle" data-species="mochi" aria-label="Погладить питомца"></button>
         <div class="crown" id="crown" aria-hidden="true">
           <svg viewBox="0 0 24 14" shape-rendering="crispEdges">
             <path fill="#ffd166" d="M2 2h3v6H2V2Zm5 2h3v4H7V4Zm5-4h3v8h-3V0Zm5 4h3v4h-3V4Zm5-2h3v6h-3V2ZM2 10h22v3H2v-3Z" />
@@ -202,6 +205,9 @@ export function renderPetHtml(webview: vscode.Webview, extensionUri: vscode.Uri)
     <footer class="footer">
       <span class="hint" id="hint">Ест код и успешные сборки</span>
       <div class="footer-actions">
+        <button type="button" class="icon-btn" id="speciesBtn" title="Сменить персонажа" aria-label="Сменить персонажа">
+          <svg class="icon" aria-hidden="true"><use href="#i-swap"></use></svg>
+        </button>
         <button type="button" class="icon-btn" id="statsBtn" title="Статистика" aria-label="Статистика">
           <svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg>
         </button>

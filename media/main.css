@@ -138,6 +138,31 @@ button {
   pointer-events: none;
 }
 
+/* Penguin scenes get a colder, icier palette while keeping the same props. */
+.app[data-species="penguin"] .scene {
+  background:
+    radial-gradient(circle at 24% 16%, rgba(190, 230, 255, 0.16), transparent 30%),
+    linear-gradient(180deg, #0d1a33 0%, #14264a 38%, #1c3a63 100%);
+}
+
+.app[data-species="penguin"] .hills {
+  background: #18355c;
+}
+
+.app[data-species="penguin"] .ground {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 6px, transparent 6px 12px),
+    linear-gradient(180deg, #1b3052 0%, #142440 100%);
+}
+
+.app[data-species="penguin"] .grass {
+  background: repeating-linear-gradient(90deg, #dff1ff 0 6px, #b9d9f2 6px 12px, #8fb6d8 12px 18px);
+}
+
+.app[data-species="penguin"] .star {
+  background: #eaf6ff;
+}
+
 .app[data-mood="happy"] .scene {
   filter: saturate(1.12) brightness(1.05);
 }
@@ -337,6 +362,10 @@ button {
 .pet-sprite:focus-visible {
   outline: 2px solid var(--vscode-focusBorder, var(--pixel-gold));
   outline-offset: 3px;
+}
+
+.pet-sprite[data-species="penguin"] {
+  background-image: url("./penguin-sprite.svg");
 }
 
 .pet-sprite[data-mood="idle"] {

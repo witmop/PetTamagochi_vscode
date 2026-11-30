@@ -12,6 +12,7 @@
   "command.toggleSleep": "Sleep / Wake Up",
   "command.showStats": "Show Stats",
   "command.rename": "Rename Pet",
+  "command.chooseSpecies": "Choose Character",
   "command.reset": "Reset Pet",
   "configuration.title": "Pet Tamagotchi",
   "configuration.startingName": "Name used when a new pet is created.",

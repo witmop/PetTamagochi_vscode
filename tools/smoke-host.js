@@ -5,6 +5,7 @@
  * webview messages, and prints what happened.
  */
 const Module = require('node:module');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
@@ -23,6 +24,7 @@ let shellListener;
 let configListener;
 let messageListener;
 let panelCount = 0;
+let nextQuickPick;
 const savedStates = [];
 
 function disposable(fn) {
@@ -114,7 +116,12 @@ const fakeWindow = {
   showInformationMessage(message) { notifications.push(message); return Promise.resolve(undefined); },
   showWarningMessage(message) { notifications.push(message); return Promise.resolve(undefined); },
   showInputBox() { return Promise.resolve(undefined); },
-  showQuickPick(items, options) { quickPicks.push({ items, options }); return Promise.resolve(undefined); },
+  showQuickPick(items, options) {
+    quickPicks.push({ items, options });
+    const picked = nextQuickPick;
+    nextQuickPick = undefined;
+    return Promise.resolve(picked);
+  },
 };
 
 const fakeWorkspace = {
@@ -173,7 +180,7 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail });
 
-  check('commands registered', registeredCommands.size === 8, [...registeredCommands.keys()].join(', '));
+  check('commands registered', registeredCommands.size === 9, [...registeredCommands.keys()].join(', '));
   check('webview provider registered', registeredProviders.has('petTamagochi.view'));
   check('typing listener registered', typeof typingListener === 'function');
   check('task listener registered', typeof taskListener === 'function');
@@ -190,9 +197,15 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   };
   registeredProviders.get('petTamagochi.view').resolveWebviewView(view);
   check('webview html rendered', view.webview.html.includes('pet-sprite') && view.webview.html.includes('main.css'));
+  check(
+    'species controls rendered',
+    view.webview.html.includes('id="speciesBtn"') && view.webview.html.includes('data-species="mochi"'),
+  );
+  check('penguin sprite generated', fs.existsSync(path.join(root, 'media', 'penguin-sprite.svg')));
   check('initial state posted', posted.some((m) => m.type === 'state' && m.snapshot && m.snapshot.state));
   const initial = posted.filter((m) => m.type === 'state').at(-1).snapshot;
   check('initial pet', initial.state.name === 'Моти' && initial.state.level === 1, JSON.stringify({ name: initial.state.name, level: initial.state.level }));
+  check('initial species', initial.state.species === 'mochi', 'species=' + initial.state.species);
 
   // Typing should feed the pet and eventually earn XP / count lines.
   const document = { uri: { scheme: 'file', toString: () => 'file:///a.ts' }, languageId: 'typescript' };
@@ -238,6 +251,16 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   // Stats and panel commands.
   await registeredCommands.get('petTamagochi.showStats')();
   check('stats quick pick shown', quickPicks.length >= 1 && quickPicks.at(-1).items.length > 5, 'items=' + (quickPicks.at(-1)?.items.length ?? 0));
+
+  // Change character from the webview button. The mock Quick Pick returns a
+  // penguin item, and the choice must be saved in the pet state.
+  nextQuickPick = { label: '$(check) Пингвинчик', species: 'penguin' };
+  messageListener({ type: 'action', action: 'species' });
+  await new Promise((resolve) => setImmediate(resolve));
+  const afterSpecies = posted.filter((m) => m.type === 'state').at(-1).snapshot;
+  check('species changed from webview', afterSpecies.state.species === 'penguin', 'species=' + afterSpecies.state.species);
+  check('species reaction posted', posted.some((m) => m.type === 'reaction' && /Пингвинчик/.test(m.text || '')));
+
   registeredCommands.get('petTamagochi.openPanel')();
   check('editor panel created', panelCount === 1);
   const panelWebview = posted.filter((m) => m.type === 'state').length;
@@ -249,6 +272,7 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   // State was persisted after the debounce window.
   await new Promise((resolve) => setTimeout(resolve, 4300));
   check('state persisted', savedStates.length > 0 && savedStates.at(-1).totalLines >= 2, 'saves=' + savedStates.length);
+  check('species persisted', savedStates.at(-1).species === 'penguin', 'species=' + savedStates.at(-1).species);
 
   await extension.deactivate();
   for (const d of context.subscriptions.splice(0).reverse()) {

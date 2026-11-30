@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { advance, applyEvent } from '../core/engine';
 import { normalizeState } from '../core/normalize';
 import { displayMood, titleForLevel, xpForNextLevel } from '../core/progression';
+import { DEFAULT_SPECIES, isPetSpecies, PET_SPECIES, speciesInfo } from '../core/species';
 import { createPetState, dayKey, type EngineSettings, type PetState } from '../core/types';
 
 const settings: EngineSettings = {
@@ -219,6 +220,7 @@ test('normalizeState repairs corrupt saves and enforces limits', () => {
   assert.equal(state.totalLines, 0);
   assert.equal(state.sleeping, false);
   assert.equal(state.mood, 'idle');
+  assert.equal(state.species, 'mochi');
   assert.ok(state.lastTick <= now);
   assert.ok(state.achievements.includes('first-build'));
   assert.ok(state.achievements.includes('level-5'));
@@ -229,9 +231,46 @@ test('normalizeState creates a pet from an empty save', () => {
   const state = normalizeState(undefined, 123, 'Моти');
   assert.equal(state.name, 'Моти');
   assert.equal(state.level, 1);
+  assert.equal(state.species, DEFAULT_SPECIES);
   assert.ok(state.satiety > 0);
   assert.ok(state.energy > 0);
   assert.ok(state.happiness > 0);
+});
+
+test('new pets start as the mochi character', () => {
+  const state = createPetState('Тест', 1);
+  assert.equal(state.species, 'mochi');
+  assert.equal(DEFAULT_SPECIES, 'mochi');
+});
+
+test('createPetState accepts a species without changing the personal name', () => {
+  const state = createPetState('Пингви', 1, 'penguin');
+  assert.equal(state.species, 'penguin');
+  assert.equal(state.name, 'Пингви');
+  assert.equal(speciesInfo('penguin').name, 'Пингвинчик');
+});
+
+test('normalizeState keeps valid species and migrates old saves to mochi', () => {
+  const now = Date.now();
+  const penguin = normalizeState({ name: 'Пингви', species: 'penguin' }, now);
+  assert.equal(penguin.species, 'penguin');
+  assert.equal(penguin.name, 'Пингви');
+
+  const oldSave = normalizeState({ name: 'Моти', level: 3 }, now);
+  assert.equal(oldSave.species, 'mochi');
+
+  const broken = normalizeState({ species: 'dragon' }, now);
+  assert.equal(broken.species, 'mochi');
+});
+
+test('species metadata covers every supported character', () => {
+  assert.deepEqual(
+    PET_SPECIES.map((entry) => entry.id),
+    ['mochi', 'penguin'],
+  );
+  assert.equal(isPetSpecies('penguin'), true);
+  assert.equal(isPetSpecies('dragon'), false);
+  assert.equal(PET_SPECIES[1].sprite, 'penguin-sprite.svg');
 });
 
 test('displayMood prioritises sleeping, transient moods and sadness', () => {

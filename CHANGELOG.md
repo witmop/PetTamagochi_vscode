@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Status bar item with mood, name and satiety.
 - Webview built with plain HTML/CSS/JS and an SVG sprite sheet; only CSS
   keyframe animations, with reduced-motion, hidden-view and sleeping pauses.
+- Two playable characters sharing the same rules: the mint **Mochi** and the
+  polar **Penguin**, each with its own 24-frame SVG sprite sheet, phrases and
+  icy scene palette. The character can be switched from the command palette,
+  the view title or a webview button; the choice is stored with the pet and
+  survives restarts, while the personal pet name stays the same.
 - Localized package metadata (English and Russian).
 - Offline progress simulation capped at 12 hours, corrupt-save normalization and
   Settings Sync support through `globalState`.

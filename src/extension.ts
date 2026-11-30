@@ -79,6 +79,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand('petTamagochi.showStats', () => ui.showStats()),
     vscode.commands.registerCommand('petTamagochi.rename', () => ui.renamePet()),
+    vscode.commands.registerCommand('petTamagochi.chooseSpecies', () => ui.chooseSpecies()),
     vscode.commands.registerCommand('petTamagochi.reset', () => ui.resetPet()),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!event.affectsConfiguration('petTamagochi')) {

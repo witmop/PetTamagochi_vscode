@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS, refreshAchievements } from './achievements';
+import { DEFAULT_SPECIES, isPetSpecies } from './species';
 import {
   clamp,
   createPetState,
@@ -46,6 +47,7 @@ export function normalizeState(raw: unknown, now = Date.now(), fallbackName = 'Ð
   }
   const data = raw as Record<string, unknown>;
   const name = str(data.name, fallbackName);
+  const species = isPetSpecies(data.species) ? data.species : DEFAULT_SPECIES;
   const level = integer(data.level, base.level, 1, 99);
   const lastTickRaw = number(data.lastTick, now);
   const lastTick = Math.min(now, Math.max(0, lastTickRaw));
@@ -60,6 +62,7 @@ export function normalizeState(raw: unknown, now = Date.now(), fallbackName = 'Ð
   const state: PetState = {
     version: STATE_VERSION,
     name,
+    species,
     level,
     xp: Math.max(0, number(data.xp, base.xp)),
     satiety: round1(clamp(number(data.satiety, base.satiety))),

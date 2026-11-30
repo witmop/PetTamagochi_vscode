@@ -12,6 +12,7 @@
   "command.toggleSleep": "Спать / Проснуться",
   "command.showStats": "Показать статистику",
   "command.rename": "Переименовать питомца",
+  "command.chooseSpecies": "Сменить персонажа",
   "command.reset": "Сбросить питомца",
   "configuration.title": "Питомец-тамагочи",
   "configuration.startingName": "Имя нового питомца.",
