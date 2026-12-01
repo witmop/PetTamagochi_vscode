@@ -25,7 +25,6 @@ export function readSettings(): PetSettings {
   const startingName = config.get<string>('startingName', 'Моти').trim().slice(0, 20) || 'Моти';
   return {
     startingName,
-    idleSleepMinutes: clampNumber(config.get('idleSleepMinutes'), 5, 1, 120),
     decayEnabled: config.get<boolean>('decayEnabled', true),
     maxLinesPerChange: clampNumber(config.get('maxLinesPerChange'), 30, 1, 500),
     trackTasks: config.get<boolean>('trackTasks', true),

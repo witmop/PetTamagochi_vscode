@@ -16,7 +16,6 @@
   "command.reset": "Reset Pet",
   "configuration.title": "Pet Tamagotchi",
   "configuration.startingName": "Name used when a new pet is created.",
-  "configuration.idleSleepMinutes": "How many minutes without coding before the pet falls asleep.",
   "configuration.decayEnabled": "Let satiety, energy and happiness change over time while VS Code is open.",
   "configuration.trackTasks": "Treat finished VS Code tasks as builds: successful ones feed the pet, failed ones make it sad.",
   "configuration.trackTerminalCommands": "Treat matching terminal commands (npm run build, tsc, cargo build, ...) as builds.",

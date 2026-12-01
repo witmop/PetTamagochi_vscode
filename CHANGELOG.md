@@ -14,9 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   through shell integration.
 - Satiety, energy and happiness meters with gradual decay; the pet never dies,
   it only gets sad and recovers after a nap.
-- Automatic sleep after a configurable idle period, manual sleep/wake, and
-  energy restoration while sleeping. Tired pets also fall asleep when energy
-  drops below 50% after a short inactivity grace period.
+- Manual sleep/wake and automatic sleep when energy drops below 30% after a
+  short inactivity grace period; the old idle-time sleep setting was removed.
+  Sleep restores energy but never satiety or mood.
+- Mood decays over time and can only be lifted by petting; sad pets ask for
+  pets and look sadder. Satiety drains faster at higher levels.
 - XP, levels, titles, 19 achievements, daily streaks and lifelong statistics.
 - Treats earned from code and builds, plus manual feeding and petting.
 - Status bar item with mood, name and satiety.

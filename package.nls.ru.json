@@ -16,7 +16,6 @@
   "command.reset": "Сбросить питомца",
   "configuration.title": "Питомец-тамагочи",
   "configuration.startingName": "Имя нового питомца.",
-  "configuration.idleSleepMinutes": "Через сколько минут без программирования питомец засыпает.",
   "configuration.decayEnabled": "Менять сытость, энергию и настроение со временем, пока VS Code открыт.",
   "configuration.trackTasks": "Считать завершённые задачи VS Code сборками: успешные кормят питомца, неудачные его расстраивают.",
   "configuration.trackTerminalCommands": "Считать подходящие команды терминала (npm run build, tsc, cargo build, ...) сборками.",

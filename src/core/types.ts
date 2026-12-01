@@ -81,7 +81,6 @@ export interface PetState {
 }
 
 export interface EngineSettings {
-  idleSleepMinutes: number;
   decayEnabled: boolean;
   maxLinesPerChange: number;
 }

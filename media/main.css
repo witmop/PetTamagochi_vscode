@@ -193,6 +193,15 @@ button {
   animation: rain 0.75s linear infinite;
 }
 
+/* Low happiness dims the whole scene even before the sprite turns sad. */
+.app[data-unhappy="true"] .scene {
+  filter: saturate(0.78) brightness(0.9);
+}
+
+.app[data-unhappy="true"] .speech {
+  border-style: dashed;
+}
+
 .app.sleeping .scene {
   filter: brightness(0.72) saturate(0.72);
   box-shadow: inset 0 0 70px rgba(3, 4, 18, 0.75), var(--pixel-shadow-lg);

@@ -41,7 +41,6 @@ class EventEmitter {
 
 const defaults = {
   startingName: 'Моти',
-  idleSleepMinutes: 5,
   decayEnabled: true,
   trackTasks: true,
   trackTerminalCommands: true,

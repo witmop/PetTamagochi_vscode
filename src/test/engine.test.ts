@@ -7,7 +7,6 @@ import { DEFAULT_SPECIES, isPetSpecies, PET_SPECIES, speciesInfo } from '../core
 import { createPetState, dayKey, type EngineSettings, type PetState } from '../core/types';
 
 const settings: EngineSettings = {
-  idleSleepMinutes: 5,
   decayEnabled: true,
   maxLinesPerChange: 30,
 };
@@ -27,7 +26,7 @@ test('successful build feeds the pet, grants XP, snacks and an achievement', () 
 
   assert.equal(result.state.totalBuilds, 1);
   assert.ok(result.state.satiety > state.satiety);
-  assert.ok(result.state.happiness > state.happiness);
+  assert.equal(result.state.happiness, state.happiness);
   assert.equal(result.state.snacks, state.snacks + 2);
   assert.equal(result.effects.reaction, 'buildSuccess');
   assert.equal(result.effects.ate, true);
@@ -84,37 +83,38 @@ test('typing enough code earns a snack', () => {
   assert.ok(result.state.linesSinceSnack < 32);
 });
 
-test('idle pet falls asleep after the configured threshold and regenerates energy', () => {
+test('idle pet stays awake unless energy is low', () => {
   const now = Date.now();
   const state = {
     ...fresh(now - MINUTE),
-    lastActivity: now - 6 * MINUTE,
-    energy: 40,
+    lastActivity: now - 60 * MINUTE,
+    energy: 70,
     satiety: 60,
   };
   const result = advance(state, now, settings);
 
-  assert.equal(result.state.sleeping, true);
-  assert.equal(result.effects.slept, true);
-  assert.equal(result.state.mood, 'sleeping');
-  assert.ok(result.state.energy > 40);
+  assert.equal(result.state.sleeping, false);
+  assert.equal(result.effects.slept, undefined);
+  assert.ok(result.state.energy < 70);
 });
 
-test('sleeping pet stays asleep over time and recovers happiness', () => {
+test('sleeping pet stays asleep, restores energy but never fills the belly or mood', () => {
   const now = Date.now();
   const state = {
     ...fresh(now),
     sleeping: true,
     mood: 'sleeping' as const,
-    energy: 40,
+    energy: 20,
     happiness: 30,
+    satiety: 50,
     lastActivity: now - 60 * MINUTE,
   };
   const result = advance(state, now + 30 * MINUTE, settings);
 
   assert.equal(result.state.sleeping, true);
-  assert.ok(result.state.energy > 40);
-  assert.ok(result.state.happiness > 30);
+  assert.ok(result.state.energy > 20);
+  assert.ok(result.state.satiety < 50);
+  assert.ok(result.state.happiness < 30);
 });
 
 test('manual sleep and wake update the pet and give a nap achievement', () => {
@@ -129,11 +129,11 @@ test('manual sleep and wake update the pet and give a nap achievement', () => {
   assert.equal(woke.effects.woke, true);
 });
 
-test('tired pet falls asleep when energy is below 50 percent', () => {
+test('tired pet falls asleep when energy is below 30 percent', () => {
   const now = Date.now();
   const state = {
     ...fresh(now - 2 * MINUTE),
-    energy: 40,
+    energy: 20,
     satiety: 80,
     sleeping: false,
     lastActivity: now - 2 * MINUTE,
@@ -150,7 +150,7 @@ test('tired pet does not re-sleep immediately after manual wake', () => {
   const now = Date.now();
   const sleeping = {
     ...fresh(now - 10 * MINUTE),
-    energy: 40,
+    energy: 20,
     satiety: 80,
     sleeping: true,
     mood: 'sleeping' as const,
@@ -189,6 +189,33 @@ test('petting gives XP once, rapid petting still makes the pet happy but cannot 
   const rapid = applyEvent(first.state, { type: 'pet' }, settings, now + 1_000);
   assert.equal(rapid.state.xp, first.state.xp);
   assert.ok(rapid.state.happiness >= first.state.happiness);
+});
+
+test('only petting raises happiness; feeding and builds do not', () => {
+  const now = Date.now();
+  const base = fresh(now);
+
+  const fed = applyEvent(base, { type: 'feed' }, settings, now);
+  assert.equal(fed.state.happiness, base.happiness);
+
+  const built = applyEvent(base, { type: 'buildSuccess' }, settings, now);
+  assert.equal(built.state.happiness, base.happiness);
+
+  const petted = applyEvent(base, { type: 'pet' }, settings, now);
+  assert.ok(petted.state.happiness > base.happiness);
+});
+
+test('higher levels burn satiety faster', () => {
+  const now = Date.now();
+  const low = { ...fresh(now), level: 1, energy: 90 };
+  const high = { ...fresh(now), level: 10, energy: 90 };
+
+  const lowResult = advance(low, now + 60 * MINUTE, settings);
+  const highResult = advance(high, now + 60 * MINUTE, settings);
+
+  assert.ok(low.satiety - lowResult.state.satiety > 4.9);
+  assert.ok(high.satiety - highResult.state.satiety > 9);
+  assert.ok(highResult.state.satiety < lowResult.state.satiety);
 });
 
 test('decay is clamped and can never produce negative meters', () => {

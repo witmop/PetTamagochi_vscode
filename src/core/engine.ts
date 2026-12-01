@@ -70,7 +70,6 @@ function applyXp(state: PetState, amount: number, effects: PetEffects): void {
   if (levels <= 0) {
     return;
   }
-  state.happiness = clamp(state.happiness + levels * 8);
   state.snacks = Math.min(MAX_SNACKS, state.snacks + levels);
   state.snacksEarned += levels;
   effects.levelUps = (effects.levelUps ?? 0) + levels;
@@ -87,7 +86,9 @@ function eat(state: PetState, now: number, effects: PetEffects, snackGain = 0): 
 }
 
 function decayAwake(state: PetState, minutes: number): void {
-  state.satiety -= minutes / 12;
+  // Hungrier and higher-level pets burn through food faster.
+  const levelFactor = 1 + Math.max(0, state.level - 1) * 0.1;
+  state.satiety -= (minutes / 12) * levelFactor;
   state.energy -= minutes / 10;
   state.happiness -= minutes / 30;
   if (state.satiety < 25) {
@@ -99,11 +100,12 @@ function decayAwake(state: PetState, minutes: number): void {
 }
 
 function decaySleeping(state: PetState, minutes: number): void {
-  state.satiety -= minutes / 30;
+  // Sleep restores energy, but never fills the belly and never lifts mood —
+  // only petting does that.
+  const levelFactor = 1 + Math.max(0, state.level - 1) * 0.1;
+  state.satiety -= (minutes / 30) * levelFactor;
   state.energy += minutes / 3;
-  if (state.happiness < 70) {
-    state.happiness += minutes / 60;
-  }
+  state.happiness -= minutes / 120;
 }
 
 function clampAll(state: PetState): void {
@@ -145,9 +147,9 @@ function finish(state: PetState, effects: PetEffects, now: number): TxResult {
 }
 
 /**
- * Applies time passing: hunger, energy, mood, and falling asleep after a
- * configurable period of inactivity. The pet never dies — meters bottom out
- * at zero and happiness can recover after a good nap.
+ * Applies time passing: hunger, energy, mood, and asleep-tired behaviour.
+ * The pet only dozes off by itself when its energy drops below 30%, never
+ * dies, and mood now goes down over time until you pet it.
  */
 export function advance(state: PetState, now: number, settings: EngineSettings): TxResult {
   const effects = emptyEffects();
@@ -155,22 +157,20 @@ export function advance(state: PetState, now: number, settings: EngineSettings):
   const effectiveFrom = Math.max(0, Math.min(next.lastTick, now));
   const from = Math.max(effectiveFrom, now - MAX_OFFLINE_MS);
   const elapsed = Math.max(0, now - from);
-  const idleThreshold = Math.max(1, settings.idleSleepMinutes) * MINUTE;
-  const idleSleepAt = next.lastActivity + idleThreshold;
-  // Tired pets can doze off once they have been inactive for at least a minute.
-  // The grace period prevents an immediate re-sleep right after a manual wake.
+  // A tired pet sleeps only below 30% energy, with a short grace period after
+  // any activity (including manual wake-up) so it does not collapse instantly.
   const tiredGraceMs = MINUTE;
   const tiredGraceAt = next.lastActivity + tiredGraceMs;
-  const tiredNow = !next.sleeping && next.energy < 50;
+  const tiredNow = !next.sleeping && next.energy < 30;
   const tiredCrossAt =
-    !next.sleeping && !tiredNow && next.energy >= 50 && settings.decayEnabled
-      ? from + Math.max(0, (next.energy - 50) * 10) * MINUTE
+    !next.sleeping && !tiredNow && next.energy >= 30 && settings.decayEnabled
+      ? from + Math.max(0, (next.energy - 30) * 10) * MINUTE
       : Number.POSITIVE_INFINITY;
   const tiredCandidateAt = tiredNow ? from : tiredCrossAt;
   const tiredSleepAt =
     tiredCandidateAt <= now ? Math.max(tiredCandidateAt, tiredGraceAt) : Number.POSITIVE_INFINITY;
   const effectiveTiredSleepAt = tiredSleepAt <= now ? tiredSleepAt : Number.POSITIVE_INFINITY;
-  const sleepAt = Math.min(idleSleepAt, effectiveTiredSleepAt);
+  const sleepAt = effectiveTiredSleepAt;
 
   let awakeMs = 0;
   let sleepingMs = 0;
@@ -233,7 +233,6 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
       registerActivity(next, now);
       const equivalentLines = lines + chars / 35;
       next.satiety += Math.min(20, equivalentLines * 0.55);
-      next.happiness += Math.min(4, equivalentLines * 0.12);
       next.totalLines += lines;
       next.totalChars += chars;
       applyXp(next, equivalentLines * 2, eventEffects);
@@ -258,7 +257,6 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
       registerActivity(next, now);
       next.totalBuilds += 1;
       next.satiety += 20;
-      next.happiness += 12;
       applyXp(next, 30, eventEffects);
       eat(next, now, eventEffects, 2);
       eventEffects.reaction = 'buildSuccess';
@@ -292,7 +290,6 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
       next.snacks -= 1;
       next.treatsEaten += 1;
       next.satiety += 20;
-      next.happiness += 10;
       applyXp(next, 5, eventEffects);
       eat(next, now, eventEffects);
       eventEffects.reaction = 'feed';

@@ -25,7 +25,6 @@ export interface PetSnapshot {
   maxSnacks: number;
   serverNow: number;
   settings: {
-    idleSleepMinutes: number;
     decayEnabled: boolean;
     reducedMotion: PetSettings['reducedMotion'];
   };
@@ -71,7 +70,6 @@ export class PetController implements vscode.Disposable {
       maxSnacks: MAX_SNACKS,
       serverNow: now,
       settings: {
-        idleSleepMinutes: settings.idleSleepMinutes,
         decayEnabled: settings.decayEnabled,
         reducedMotion: settings.reducedMotion,
       },
@@ -163,7 +161,6 @@ export class PetController implements vscode.Disposable {
   private engineSettings(): EngineSettings {
     const settings = this.settingsProvider();
     return {
-      idleSleepMinutes: settings.idleSleepMinutes,
       decayEnabled: settings.decayEnabled,
       maxLinesPerChange: settings.maxLinesPerChange,
     };
