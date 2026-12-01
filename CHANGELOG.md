@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   icy scene palette. The character can be switched from the command palette,
   the view title or a webview button; the choice is stored with the pet and
   survives restarts, while the personal pet name stays the same.
+- Temporary admin panel (command palette or webview gear button): set satiety,
+  energy, happiness, sleep and sprite mood by hand.
+- Temporary static sprite mode: CSS animation is frozen on the first frame of
+  the current mood, while clicks still pet the pet. The sprite also freezes for
+  ~1.2 seconds after typing code.
 - Localized package metadata (English and Russian).
 - Offline progress simulation capped at 12 hours, corrupt-save normalization and
   Settings Sync support through `globalState`.

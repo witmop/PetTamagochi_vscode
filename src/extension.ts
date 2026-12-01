@@ -68,6 +68,7 @@ export function activate(context: vscode.ExtensionContext): void {
     buildWatcher,
     vscode.commands.registerCommand('petTamagochi.open', () => ui.openView()),
     vscode.commands.registerCommand('petTamagochi.openPanel', () => ui.openPanel()),
+    vscode.commands.registerCommand('petTamagochi.adminPanel', () => ui.openAdminPanel()),
     vscode.commands.registerCommand('petTamagochi.feed', () =>
       controller.dispatch({ type: 'feed' }),
     ),

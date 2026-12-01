@@ -54,6 +54,10 @@ export interface PetState {
   mood: Mood;
   /** Transient mood (eating/loving/…) expires at this timestamp. */
   moodUntil: number;
+  /** Temporary developer panel with manual meters. */
+  adminMode: boolean;
+  /** Freeze the sprite on the first frame of the current mood. */
+  staticSprite: boolean;
 
   totalLines: number;
   totalChars: number;
@@ -146,6 +150,8 @@ export function createPetState(
     sleeping: false,
     mood: 'idle',
     moodUntil: 0,
+    adminMode: false,
+    staticSprite: false,
     totalLines: 0,
     totalChars: 0,
     totalBuilds: 0,

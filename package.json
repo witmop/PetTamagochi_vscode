@@ -81,6 +81,12 @@
         "icon": "$(window)"
       },
       {
+        "command": "petTamagochi.adminPanel",
+        "title": "%command.adminPanel%",
+        "category": "%command.category%",
+        "icon": "$(gear)"
+      },
+      {
         "command": "petTamagochi.feed",
         "title": "%command.feed%",
         "category": "%command.category%",
@@ -149,11 +155,20 @@
           "command": "petTamagochi.openPanel",
           "when": "view == petTamagochi.view",
           "group": "navigation@5"
+        },
+        {
+          "command": "petTamagochi.adminPanel",
+          "when": "view == petTamagochi.view",
+          "group": "navigation@6"
         }
       ],
       "commandPalette": [
         {
           "command": "petTamagochi.openPanel",
+          "when": "true"
+        },
+        {
+          "command": "petTamagochi.adminPanel",
           "when": "true"
         }
       ]

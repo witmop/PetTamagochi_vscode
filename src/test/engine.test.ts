@@ -328,6 +328,25 @@ test('normalizeState keeps valid species and migrates old saves to mochi', () =>
   assert.equal(broken.species, 'mochi');
 });
 
+test('temporary view flags are normalized and migrate from old saves', () => {
+  const now = Date.now();
+  const fresh = createPetState('Тест', now);
+  assert.equal(fresh.adminMode, false);
+  assert.equal(fresh.staticSprite, false);
+
+  const enabled = normalizeState({ adminMode: true, staticSprite: true }, now);
+  assert.equal(enabled.adminMode, true);
+  assert.equal(enabled.staticSprite, true);
+
+  const oldSave = normalizeState({ name: 'Моти', level: 2 }, now);
+  assert.equal(oldSave.adminMode, false);
+  assert.equal(oldSave.staticSprite, false);
+
+  const broken = normalizeState({ adminMode: 'yes', staticSprite: 1 }, now);
+  assert.equal(broken.adminMode, false);
+  assert.equal(broken.staticSprite, false);
+});
+
 test('species metadata covers every supported character', () => {
   assert.deepEqual(
     PET_SPECIES.map((entry) => entry.id),

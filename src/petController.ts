@@ -24,6 +24,8 @@ export interface PetSnapshot {
   ageDays: number;
   maxSnacks: number;
   serverNow: number;
+  /** True for a short moment after code is typed, used to freeze the sprite. */
+  typingActive: boolean;
   settings: {
     decayEnabled: boolean;
     reducedMotion: PetSettings['reducedMotion'];
@@ -39,6 +41,8 @@ export class PetController implements vscode.Disposable {
   private state: PetState;
   private readonly emitter = new vscode.EventEmitter<PetUpdate>();
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private typingTimer: ReturnType<typeof setTimeout> | undefined;
+  private typingActive = false;
   private dirty = false;
   private disposed = false;
 
@@ -69,6 +73,7 @@ export class PetController implements vscode.Disposable {
       ageDays: Math.max(0, Math.floor((now - this.state.createdAt) / 86_400_000)),
       maxSnacks: MAX_SNACKS,
       serverNow: now,
+      typingActive: this.typingActive,
       settings: {
         decayEnabled: settings.decayEnabled,
         reducedMotion: settings.reducedMotion,
@@ -77,6 +82,17 @@ export class PetController implements vscode.Disposable {
   }
 
   dispatch(event: PetEvent, now = Date.now()): PetEffects {
+    if (event.type === 'typing') {
+      this.typingActive = true;
+      if (this.typingTimer) {
+        clearTimeout(this.typingTimer);
+      }
+      this.typingTimer = setTimeout(() => {
+        this.typingTimer = undefined;
+        this.typingActive = false;
+        this.refresh();
+      }, 1_200);
+    }
     const result = applyEvent(this.state, event, this.engineSettings(), now);
     this.commit(result.state, result.effects);
     return result.effects;
@@ -122,10 +138,85 @@ export class PetController implements vscode.Disposable {
     return true;
   }
 
+  toggleAdmin(): boolean {
+    this.state = { ...this.state, adminMode: !this.state.adminMode };
+    this.dirty = true;
+    this.scheduleSave();
+    this.refresh();
+    return this.state.adminMode;
+  }
+
+  toggleStaticSprite(): boolean {
+    this.state = { ...this.state, staticSprite: !this.state.staticSprite };
+    this.dirty = true;
+    this.scheduleSave();
+    this.refresh();
+    return this.state.staticSprite;
+  }
+
+  setMeter(meter: 'satiety' | 'energy' | 'happiness', value: number): boolean {
+    if (meter !== 'satiety' && meter !== 'energy' && meter !== 'happiness') {
+      return false;
+    }
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) {
+      return false;
+    }
+    const clamped = Math.max(0, Math.min(100, numeric));
+    if (this.state[meter] === clamped) {
+      return false;
+    }
+    this.state = { ...this.state, [meter]: clamped };
+    this.dirty = true;
+    this.scheduleSave();
+    this.refresh();
+    return true;
+  }
+
+  setSleep(sleeping: boolean): boolean {
+    const next = Boolean(sleeping);
+    if (this.state.sleeping === next) {
+      return false;
+    }
+    this.state = {
+      ...this.state,
+      sleeping: next,
+      mood: next ? 'sleeping' : 'idle',
+      moodUntil: 0,
+      lastActivity: Date.now(),
+    };
+    this.dirty = true;
+    this.scheduleSave();
+    this.refresh();
+    return true;
+  }
+
+  setMood(mood: Mood): boolean {
+    const moods: Mood[] = ['idle', 'happy', 'eating', 'sleeping', 'sad', 'loving'];
+    if (!moods.includes(mood)) {
+      return false;
+    }
+    this.state = {
+      ...this.state,
+      sleeping: mood === 'sleeping',
+      mood,
+      moodUntil: mood === 'sleeping' ? 0 : Date.now() + 10_000,
+      lastActivity: Date.now(),
+    };
+    this.dirty = true;
+    this.scheduleSave();
+    this.refresh();
+    return true;
+  }
+
   async reset(): Promise<void> {
     const settings = this.settingsProvider();
-    // Keep the chosen character; only the progress is reset.
-    this.state = createPetState(settings.startingName, Date.now(), this.state.species);
+    // Keep the chosen character and temporary view modes; only progress is reset.
+    this.state = {
+      ...createPetState(settings.startingName, Date.now(), this.state.species),
+      adminMode: this.state.adminMode,
+      staticSprite: this.state.staticSprite,
+    };
     this.dirty = true;
     await this.flush();
     this.refresh();
@@ -153,6 +244,10 @@ export class PetController implements vscode.Disposable {
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);
       this.saveTimer = undefined;
+    }
+    if (this.typingTimer) {
+      clearTimeout(this.typingTimer);
+      this.typingTimer = undefined;
     }
     void this.store.save(this.state);
     this.emitter.dispose();

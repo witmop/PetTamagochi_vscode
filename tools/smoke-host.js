@@ -179,7 +179,7 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail });
 
-  check('commands registered', registeredCommands.size === 9, [...registeredCommands.keys()].join(', '));
+  check('commands registered', registeredCommands.size === 10, [...registeredCommands.keys()].join(', '));
   check('webview provider registered', registeredProviders.has('petTamagochi.view'));
   check('typing listener registered', typeof typingListener === 'function');
   check('task listener registered', typeof taskListener === 'function');
@@ -200,11 +200,21 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
     'species controls rendered',
     view.webview.html.includes('id="speciesBtn"') && view.webview.html.includes('data-species="mochi"'),
   );
+  check(
+    'admin controls rendered',
+    view.webview.html.includes('id="adminPanel"') &&
+      view.webview.html.includes('id="adminSatiety"') &&
+      view.webview.html.includes('id="adminStatic"'),
+  );
   check('penguin sprite generated', fs.existsSync(path.join(root, 'media', 'penguin-sprite.svg')));
   check('initial state posted', posted.some((m) => m.type === 'state' && m.snapshot && m.snapshot.state));
   const initial = posted.filter((m) => m.type === 'state').at(-1).snapshot;
   check('initial pet', initial.state.name === 'Моти' && initial.state.level === 1, JSON.stringify({ name: initial.state.name, level: initial.state.level }));
   check('initial species', initial.state.species === 'mochi', 'species=' + initial.state.species);
+  check(
+    'temporary flags start disabled',
+    initial.state.adminMode === false && initial.state.staticSprite === false && initial.typingActive === false,
+  );
 
   // Typing should feed the pet and eventually earn XP / count lines.
   const document = { uri: { scheme: 'file', toString: () => 'file:///a.ts' }, languageId: 'typescript' };
@@ -219,6 +229,7 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   await new Promise((resolve) => setTimeout(resolve, 650));
   const afterTyping = posted.filter((m) => m.type === 'state').at(-1).snapshot;
   check('typing counted', afterTyping.state.totalLines === 2, 'lines=' + afterTyping.state.totalLines);
+  check('typing keeps sprite static', afterTyping.typingActive === true, 'typingActive=' + afterTyping.typingActive);
 
   // A matching successful task should feed the pet.
   taskListener({ execution: { task: { name: 'npm: build', definition: { type: 'npm' } } }, exitCode: 0 });
@@ -260,8 +271,32 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   check('species changed from webview', afterSpecies.state.species === 'penguin', 'species=' + afterSpecies.state.species);
   check('species reaction posted', posted.some((m) => m.type === 'reaction' && /Пингвинчик/.test(m.text || '')));
 
+  // Temporary admin controls from the sidebar webview.
+  messageListener({ type: 'action', action: 'adminToggle' });
+  check('admin panel toggled on', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.adminMode === true);
+  messageListener({ type: 'action', action: 'adminMeter', meter: 'satiety', value: 42 });
+  check('admin set satiety', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.satiety === 42);
+  messageListener({ type: 'action', action: 'adminMeter', meter: 'energy', value: 17 });
+  check('admin set energy', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.energy === 17);
+  messageListener({ type: 'action', action: 'adminMeter', meter: 'happiness', value: 63 });
+  check('admin set happiness', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.happiness === 63);
+  messageListener({ type: 'action', action: 'adminSleep', value: true });
+  check('admin put pet to sleep', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.sleeping === true);
+  messageListener({ type: 'action', action: 'adminMood', value: 'sad' });
+  const afterAdminMood = posted.filter((m) => m.type === 'state').at(-1).snapshot.state;
+  check('admin set sprite mood', afterAdminMood.mood === 'sad' && afterAdminMood.sleeping === false);
+  messageListener({ type: 'action', action: 'adminStatic' });
+  check('static sprite toggled on', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.staticSprite === true);
+  messageListener({ type: 'action', action: 'adminToggle' });
+  check('admin panel toggled off', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.adminMode === false);
+
+  // The palette command should reveal the panel and turn admin mode back on.
+  registeredCommands.get('petTamagochi.adminPanel')();
+  check('admin command opened panel', panelCount === 1);
+  check('admin command enabled panel', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.adminMode === true);
+
   registeredCommands.get('petTamagochi.openPanel')();
-  check('editor panel created', panelCount === 1);
+  check('editor panel reused', panelCount === 1);
   const panelWebview = posted.filter((m) => m.type === 'state').length;
 
   // Configuration refresh should not throw.
@@ -272,6 +307,8 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   await new Promise((resolve) => setTimeout(resolve, 4300));
   check('state persisted', savedStates.length > 0 && savedStates.at(-1).totalLines >= 2, 'saves=' + savedStates.length);
   check('species persisted', savedStates.at(-1).species === 'penguin', 'species=' + savedStates.at(-1).species);
+  check('admin flags persisted', savedStates.at(-1).adminMode === true && savedStates.at(-1).staticSprite === true);
+  check('typing flag expired', posted.filter((m) => m.type === 'state').at(-1).snapshot.typingActive === false);
 
   await extension.deactivate();
   for (const d of context.subscriptions.splice(0).reverse()) {

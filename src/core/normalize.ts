@@ -72,6 +72,8 @@ export function normalizeState(raw: unknown, now = Date.now(), fallbackName = 'Ð
     sleeping,
     mood: MOODS.includes(moodRaw) ? moodRaw : 'idle',
     moodUntil,
+    adminMode: data.adminMode === true,
+    staticSprite: data.staticSprite === true,
     totalLines: integer(data.totalLines, 0, 0, 100_000_000),
     totalChars: integer(data.totalChars, 0, 0, 1_000_000_000),
     totalBuilds: integer(data.totalBuilds, 0, 0, 1_000_000),

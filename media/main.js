@@ -20,6 +20,16 @@
   const petBtn = byId('petBtn');
   const sleepBtn = byId('sleepBtn');
   const sleepLabel = byId('sleepLabel');
+  const adminBtn = byId('adminBtn');
+  const adminSatiety = byId('adminSatiety');
+  const adminEnergy = byId('adminEnergy');
+  const adminHappiness = byId('adminHappiness');
+  const adminSatietyValue = byId('adminSatietyValue');
+  const adminEnergyValue = byId('adminEnergyValue');
+  const adminHappinessValue = byId('adminHappinessValue');
+  const adminSleep = byId('adminSleep');
+  const adminMood = byId('adminMood');
+  const adminStatic = byId('adminStatic');
   const speciesBtn = byId('speciesBtn');
   const statsBtn = byId('statsBtn');
   const settingsBtn = byId('settingsBtn');
@@ -246,6 +256,17 @@
     app.dataset.species = species;
     app.dataset.levelTier = state.level >= 20 ? 'legend' : state.level >= 10 ? 'senior' : 'junior';
     app.dataset.unhappy = state.happiness < 30 ? 'true' : 'false';
+    app.dataset.admin = String(Boolean(state.adminMode));
+    app.dataset.static = String(Boolean(state.staticSprite));
+    app.dataset.typing = String(Boolean(data.typingActive));
+    adminSatiety.value = String(Math.round(state.satiety));
+    adminEnergy.value = String(Math.round(state.energy));
+    adminHappiness.value = String(Math.round(state.happiness));
+    adminSatietyValue.textContent = String(Math.round(state.satiety));
+    adminEnergyValue.textContent = String(Math.round(state.energy));
+    adminHappinessValue.textContent = String(Math.round(state.happiness));
+    adminStatic.checked = Boolean(state.staticSprite);
+    adminMood.value = state.sleeping ? 'sleeping' : state.mood;
     app.classList.toggle('sleeping', Boolean(state.sleeping));
 
     sprite.dataset.mood = mood;
@@ -421,6 +442,34 @@
     }
     postAction('toggleSleep');
   });
+
+  adminBtn.addEventListener('click', () => postAction('adminToggle'));
+  adminSleep.addEventListener('click', () => {
+    const next = !snapshot?.state.sleeping;
+    vscode.postMessage({ type: 'action', action: 'adminSleep', value: next });
+  });
+  adminMood.addEventListener('change', () => {
+    vscode.postMessage({ type: 'action', action: 'adminMood', value: adminMood.value });
+  });
+  adminStatic.addEventListener('change', () => postAction('adminStatic'));
+
+  function postAdminMeter(meter, input, output) {
+    output.textContent = input.value;
+    vscode.postMessage({
+      type: 'action',
+      action: 'adminMeter',
+      meter,
+      value: Number(input.value),
+    });
+  }
+
+  adminSatiety.addEventListener('input', () =>
+    postAdminMeter('satiety', adminSatiety, adminSatietyValue),
+  );
+  adminEnergy.addEventListener('input', () => postAdminMeter('energy', adminEnergy, adminEnergyValue));
+  adminHappiness.addEventListener('input', () =>
+    postAdminMeter('happiness', adminHappiness, adminHappinessValue),
+  );
 
   statsBtn.addEventListener('click', () => postAction('stats'));
   speciesBtn.addEventListener('click', () => postAction('species'));

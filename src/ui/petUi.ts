@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { ACHIEVEMENTS, achievementById } from '../core/achievements';
 import { moodLabel } from '../core/progression';
 import { PET_SPECIES, speciesInfo } from '../core/species';
-import type { AchievementId, PetSpecies } from '../core/types';
+import type { AchievementId, Mood, PetSpecies } from '../core/types';
 import type { PetController, PetSnapshot, PetUpdate } from '../petController';
 import { readSettings } from '../petSettings';
 import { renderPetHtml } from './webviewContent';
@@ -20,6 +20,8 @@ interface SpeciesPickItem extends vscode.QuickPickItem {
 interface IncomingMessage {
   type?: unknown;
   action?: unknown;
+  meter?: unknown;
+  value?: unknown;
 }
 
 const BUILD_SUCCESS_LINES = [
@@ -89,6 +91,13 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
       return;
     }
     await vscode.commands.executeCommand('workbench.view.extension.petTamagochi');
+  }
+
+  openAdminPanel(): void {
+    if (!this.controller.pet.adminMode) {
+      this.controller.toggleAdmin();
+    }
+    this.openPanel();
   }
 
   openPanel(): void {
@@ -346,6 +355,25 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
         break;
       case 'reset':
         await this.resetPet();
+        break;
+      case 'adminToggle':
+        this.controller.toggleAdmin();
+        break;
+      case 'adminStatic':
+        this.controller.toggleStaticSprite();
+        break;
+      case 'adminSleep':
+        this.controller.setSleep(message.value === true);
+        break;
+      case 'adminMood':
+        if (typeof message.value === 'string') {
+          this.controller.setMood(message.value as Mood);
+        }
+        break;
+      case 'adminMeter':
+        if (typeof message.value === 'number') {
+          this.controller.setMeter(message.meter as 'satiety' | 'energy' | 'happiness', message.value);
+        }
         break;
       case 'openPanel':
         this.openPanel();

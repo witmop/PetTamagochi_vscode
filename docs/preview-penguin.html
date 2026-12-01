@@ -60,10 +60,14 @@
       <symbol id="i-swap" viewBox="0 0 16 16">
         <path fill="currentColor" d="M2 3h9V1l4 3-4 3V5H2V3Zm12 10H5v2l-4-3 4-3v2h9v2Z" />
       </symbol>
+      <symbol id="i-admin" viewBox="0 0 16 16">
+        <path fill="currentColor" d="M8 0 1 3v5c0 4 3 7 7 8 4-1 7-4 7-8V3L8 0Zm0 2.2 5 1.9V8c0 2.9-2 5.1-5 5.9C5 13.1 3 10.9 3 8V4.1l5-1.9Z" />
+        <path fill="currentColor" d="M7 4h2v5H7V4Zm0 6h2v2H7v-2Z" />
+      </symbol>
     </defs>
   </svg>
 
-  <main class="app" id="app" data-mood="happy" data-motion="auto" data-level-tier="junior" data-species="penguin">
+  <main class="app" id="app" data-mood="happy" data-motion="auto" data-level-tier="junior" data-species="penguin" data-admin="false" data-static="false" data-typing="false">
     <header class="topbar">
       <div class="identity">
         <span class="pet-name" id="petName">Моти</span>
@@ -191,7 +195,48 @@
 
     <footer class="footer">
       <span class="hint" id="hint">1 234 строк · 12 сборок</span>
+      <section class="admin-panel" id="adminPanel" aria-label="Админ-панель питомца">
+        <div class="admin-title">Админ-панель <span>(временно)</span></div>
+        <label class="admin-row">
+          <span>Сытость</span>
+          <input type="range" id="adminSatiety" min="0" max="100" value="78" />
+          <output id="adminSatietyValue">78</output>
+        </label>
+        <label class="admin-row">
+          <span>Энергия</span>
+          <input type="range" id="adminEnergy" min="0" max="100" value="86" />
+          <output id="adminEnergyValue">86</output>
+        </label>
+        <label class="admin-row">
+          <span>Настроение</span>
+          <input type="range" id="adminHappiness" min="0" max="100" value="74" />
+          <output id="adminHappinessValue">74</output>
+        </label>
+        <div class="admin-row">
+          <span>Сон</span>
+          <button type="button" class="admin-btn" id="adminSleep">Уложить / разбудить</button>
+        </div>
+        <label class="admin-row">
+          <span>Настроение спрайта</span>
+          <select id="adminMood">
+            <option value="idle">обычное</option>
+            <option value="happy">счастливое</option>
+            <option value="eating">ест</option>
+            <option value="sleeping">спит</option>
+            <option value="sad">грустное</option>
+            <option value="loving">ласка</option>
+          </select>
+        </label>
+        <label class="admin-check">
+          <input type="checkbox" id="adminStatic" />
+          <span>Статичный спрайт (клик всё ещё гладит)</span>
+        </label>
+      </section>
+
       <div class="footer-actions">
+        <button type="button" class="icon-btn" id="adminBtn" title="Админ-панель" aria-label="Админ-панель">
+          <svg class="icon" aria-hidden="true"><use href="#i-admin"></use></svg>
+        </button>
         <button type="button" class="icon-btn" id="speciesBtn" title="Сменить персонажа" aria-label="Сменить персонажа">
           <svg class="icon" aria-hidden="true"><use href="#i-swap"></use></svg>
         </button>

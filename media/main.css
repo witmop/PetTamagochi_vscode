@@ -895,7 +895,73 @@ button {
   height: 14px;
 }
 
+/* ── temporary admin panel ──────────────────────────────────────────────── */
+
+.admin-panel {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0;
+  padding: 6px;
+  border: 1px dashed var(--pixel-gold);
+  background: var(--vscode-editorWidget-background, #27233b);
+  font-size: 10px;
+}
+
+.app[data-admin="true"] .admin-panel {
+  display: flex;
+}
+
+.admin-title {
+  color: var(--pixel-gold);
+  font-weight: 700;
+}
+
+.admin-title span {
+  color: var(--vscode-descriptionForeground, #9d98b6);
+  font-weight: 400;
+}
+
+.admin-row {
+  display: grid;
+  grid-template-columns: 100px 1fr 30px;
+  align-items: center;
+  gap: 4px;
+}
+
+.admin-row input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--pixel-pink);
+}
+
+.admin-row select,
+.admin-btn {
+  min-width: 0;
+  border: 1px solid var(--pixel-ink);
+  background: var(--vscode-button-secondaryBackground, #ece4d5);
+  color: var(--vscode-button-secondaryForeground, #2b2438);
+  font: inherit;
+}
+
+.admin-btn {
+  grid-column: 2 / 4;
+  cursor: pointer;
+}
+
+.admin-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ── motion controls ────────────────────────────────────────────────────── */
+
+.app[data-static="true"] .pet-sprite,
+.app[data-typing="true"] .pet-sprite {
+  animation: none !important;
+  background-position-x: 0;
+}
 
 .app[data-motion="off"] *,
 .app[data-motion="off"] *::before,
