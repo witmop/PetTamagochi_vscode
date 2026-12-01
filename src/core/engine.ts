@@ -147,9 +147,9 @@ function finish(state: PetState, effects: PetEffects, now: number): TxResult {
 }
 
 /**
- * Applies time passing: hunger, energy, mood, and asleep-tired behaviour.
- * The pet only dozes off by itself when its energy drops below 30%, never
- * dies, and mood now goes down over time until you pet it.
+ * Applies time passing: hunger, energy, mood, and sleep behaviour. The pet
+ * dozes off by itself below 30% energy and wakes by itself above 80%; manual
+ * sleep is limited to below 50%. It never dies, and mood only rises when petted.
  */
 export function advance(state: PetState, now: number, settings: EngineSettings): TxResult {
   const effects = emptyEffects();
@@ -171,11 +171,24 @@ export function advance(state: PetState, now: number, settings: EngineSettings):
     tiredCandidateAt <= now ? Math.max(tiredCandidateAt, tiredGraceAt) : Number.POSITIVE_INFINITY;
   const effectiveTiredSleepAt = tiredSleepAt <= now ? tiredSleepAt : Number.POSITIVE_INFINITY;
   const sleepAt = effectiveTiredSleepAt;
+  // A sleeping pet wakes on its own once energy climbs above 80%. Energy is
+  // restored at +20/hour, so reaching 80 takes three minutes per point.
+  const restedWakeAt =
+    next.sleeping && settings.decayEnabled
+      ? from + Math.max(0, 80 - next.energy) * 3 * MINUTE
+      : Number.POSITIVE_INFINITY;
 
   let awakeMs = 0;
   let sleepingMs = 0;
   if (next.sleeping) {
-    sleepingMs = elapsed;
+    if (restedWakeAt <= from) {
+      awakeMs = elapsed;
+    } else if (restedWakeAt >= now) {
+      sleepingMs = elapsed;
+    } else {
+      sleepingMs = Math.max(0, restedWakeAt - from);
+      awakeMs = Math.max(0, now - restedWakeAt);
+    }
   } else if (sleepAt <= from) {
     sleepingMs = elapsed;
   } else if (sleepAt >= now) {
@@ -205,6 +218,12 @@ export function advance(state: PetState, now: number, settings: EngineSettings):
     effects.changed = true;
   }
 
+  // Only the explicit wake button or a full night's rest wakes the pet.
+  // Typing, builds, feeding and petting no longer interrupt a nap.
+  if (state.sleeping && restedWakeAt <= now) {
+    wake(next, effects);
+  }
+
   if (next.moodUntil > 0 && next.moodUntil <= now) {
     next.mood = next.sleeping ? 'sleeping' : 'idle';
     next.moodUntil = 0;
@@ -229,7 +248,6 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
       if (lines === 0 && chars === 0) {
         break;
       }
-      wake(next, eventEffects);
       registerActivity(next, now);
       const equivalentLines = lines + chars / 35;
       next.satiety += Math.min(20, equivalentLines * 0.55);
@@ -253,7 +271,6 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
     }
 
     case 'buildSuccess': {
-      wake(next, eventEffects);
       registerActivity(next, now);
       next.totalBuilds += 1;
       next.satiety += 20;
@@ -266,7 +283,6 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
 
     case 'buildFailure': {
       // The pet is sad about the error, but it never dies and always recovers.
-      wake(next, eventEffects);
       registerActivity(next, now);
       next.totalFailures += 1;
       next.happiness -= 9;
@@ -285,7 +301,6 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
         eventEffects.notable = true;
         break;
       }
-      wake(next, eventEffects);
       registerActivity(next, now);
       next.snacks -= 1;
       next.treatsEaten += 1;
@@ -298,7 +313,6 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
     }
 
     case 'pet': {
-      wake(next, eventEffects);
       registerActivity(next, now);
       next.petsGiven += 1;
       const rapidPet = now - next.lastPetAt < 15_000;
@@ -317,7 +331,7 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
     }
 
     case 'sleep': {
-      if (!next.sleeping) {
+      if (!next.sleeping && next.energy < 50) {
         next.sleeping = true;
         next.mood = 'sleeping';
         next.moodUntil = 0;
@@ -327,6 +341,11 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
         eventEffects.reaction = 'sleep';
         eventEffects.notable = true;
         eventEffects.changed = true;
+      } else if (!next.sleeping) {
+        // Manual naps are only allowed below 50% energy; the pet is still
+        // energetic and should not be put down on a whim.
+        eventEffects.sleepBlocked = true;
+        eventEffects.notable = true;
       }
       break;
     }

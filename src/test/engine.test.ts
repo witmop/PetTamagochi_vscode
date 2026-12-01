@@ -60,13 +60,19 @@ test('failed build makes the pet sad but never kills it', () => {
   assert.ok(result.state.energy >= 0);
 });
 
-test('typing wakes a sleeping pet and counts lines and characters', () => {
+test('typing does not wake a sleeping pet but still counts code', () => {
   const now = Date.now();
-  const state = { ...fresh(now), sleeping: true, mood: 'sleeping' as const, lastActivity: now - 10 * MINUTE };
+  const state = {
+    ...fresh(now),
+    sleeping: true,
+    mood: 'sleeping' as const,
+    energy: 60,
+    lastActivity: now - 10 * MINUTE,
+  };
   const result = applyEvent(state, { type: 'typing', lines: 3, chars: 120 }, settings, now);
 
-  assert.equal(result.state.sleeping, false);
-  assert.equal(result.effects.woke, true);
+  assert.equal(result.state.sleeping, true);
+  assert.equal(result.effects.woke, undefined);
   assert.equal(result.state.totalLines, 3);
   assert.equal(result.state.totalChars, 120);
   assert.ok(result.state.satiety > state.satiety);
@@ -119,7 +125,7 @@ test('sleeping pet stays asleep, restores energy but never fills the belly or mo
 
 test('manual sleep and wake update the pet and give a nap achievement', () => {
   const now = Date.now();
-  const slept = applyEvent(fresh(now), { type: 'sleep' }, settings, now);
+  const slept = applyEvent({ ...fresh(now), energy: 40 }, { type: 'sleep' }, settings, now);
   assert.equal(slept.state.sleeping, true);
   assert.equal(slept.state.naps, 1);
   assert.ok(slept.state.achievements.includes('first-nap'));
@@ -127,6 +133,31 @@ test('manual sleep and wake update the pet and give a nap achievement', () => {
   const woke = applyEvent(slept.state, { type: 'wake' }, settings, now + 1_000);
   assert.equal(woke.state.sleeping, false);
   assert.equal(woke.effects.woke, true);
+});
+
+test('manual sleep is refused above 50 percent energy', () => {
+  const now = Date.now();
+  const blocked = applyEvent({ ...fresh(now), energy: 60 }, { type: 'sleep' }, settings, now);
+
+  assert.equal(blocked.state.sleeping, false);
+  assert.equal(blocked.state.naps, 0);
+  assert.equal(blocked.effects.sleepBlocked, true);
+});
+
+test('a sleeping pet wakes by itself above 80 percent energy', () => {
+  const now = Date.now();
+  const sleeping = {
+    ...fresh(now),
+    sleeping: true,
+    mood: 'sleeping' as const,
+    energy: 60,
+    lastActivity: now - 60 * MINUTE,
+  };
+  const result = advance(sleeping, now + 70 * MINUTE, settings);
+
+  assert.equal(result.state.sleeping, false);
+  assert.equal(result.effects.woke, true);
+  assert.notEqual(result.state.mood, 'sleeping');
 });
 
 test('tired pet falls asleep when energy is below 30 percent', () => {

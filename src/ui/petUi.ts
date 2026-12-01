@@ -434,6 +434,18 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
       }
     }
 
+    if (effects.sleepBlocked) {
+      return this.isPenguin()
+        ? { text: 'Кра-кра! Я ещё полон сил. Уложи меня, когда энергия ниже 50%.', fx: 'shake' }
+        : { text: 'Мур! Я ещё не устал. Уложи меня, когда энергия ниже 50%.', fx: 'shake' };
+    }
+
+    if (effects.woke && !effects.reaction) {
+      return this.isPenguin()
+        ? { text: 'Кра! Я выспался и полон сил.', fx: 'hearts' }
+        : { text: 'Мур! Я выспался и полон сил.', fx: 'hearts' };
+    }
+
     switch (effects.reaction) {
       case 'buildSuccess':
         return {
@@ -456,8 +468,8 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
       case 'sleep':
         return {
           text: this.isPenguin()
-            ? 'Я немного вздремну на льдине. Разбуди меня, когда будешь писать код.'
-            : 'Я немного вздремну. Разбуди меня, когда будешь писать код.',
+            ? 'Я немного вздремну на льдине. Разбуди меня кнопкой или подожди, пока наберусь сил.'
+            : 'Я немного вздремну. Разбуди меня кнопкой или подожди, пока наберусь сил.',
           duration: 6_000,
         };
       case 'wake':

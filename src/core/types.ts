@@ -107,6 +107,7 @@ export interface PetEffects {
   slept?: boolean;
   ate?: boolean;
   noSnacks?: boolean;
+  sleepBlocked?: boolean;
   snackEarned?: number;
   levelUps?: number;
   newLevel?: number;
@@ -203,6 +204,7 @@ export function mergeEffects(...parts: Array<PetEffects | undefined>): PetEffect
     result.slept = result.slept || part.slept;
     result.ate = result.ate || part.ate;
     result.noSnacks = result.noSnacks || part.noSnacks;
+    result.sleepBlocked = result.sleepBlocked || part.sleepBlocked;
     if (part.snackEarned) {
       result.snackEarned = (result.snackEarned ?? 0) + part.snackEarned;
     }

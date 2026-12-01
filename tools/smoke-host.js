@@ -252,9 +252,29 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   const afterFeed = posted.filter((m) => m.type === 'state').at(-1).snapshot.state;
   check('feed consumed a snack', afterFeed.snacks === beforeFeed.snacks - 1 || afterFeed.sleeping === false, `before=${beforeFeed.snacks} after=${afterFeed.snacks}`);
 
-  // Manual sleep / wake.
+  // Manual sleep is refused while the pet still has energy.
+  const energetic = posted.filter((m) => m.type === 'state').at(-1).snapshot.state;
+  messageListener({ type: 'action', action: 'toggleSleep' });
+  check(
+    'manual sleep blocked while energetic',
+    energetic.energy >= 50 &&
+      posted.filter((m) => m.type === 'state').at(-1).snapshot.state.sleeping === false,
+  );
+  check(
+    'sleep blocked reaction posted',
+    posted.some((m) => m.type === 'reaction' && /не устал|полон сил/.test(m.text || '')),
+  );
+
+  // Manual sleep / wake once the pet is tired enough.
+  messageListener({ type: 'action', action: 'adminMeter', meter: 'energy', value: 40 });
   messageListener({ type: 'action', action: 'toggleSleep' });
   check('sleep toggled on', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.sleeping === true);
+  typingListener({ document, contentChanges: [{ text: 'const stillAsleep = true;\n', rangeLength: 0 }] });
+  await new Promise((resolve) => setTimeout(resolve, 650));
+  check(
+    'typing does not wake sleeping pet',
+    posted.filter((m) => m.type === 'state').at(-1).snapshot.state.sleeping === true,
+  );
   messageListener({ type: 'action', action: 'toggleSleep' });
   check('sleep toggled off', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.sleeping === false);
 
