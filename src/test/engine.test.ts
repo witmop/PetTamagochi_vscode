@@ -129,6 +129,44 @@ test('manual sleep and wake update the pet and give a nap achievement', () => {
   assert.equal(woke.effects.woke, true);
 });
 
+test('tired pet falls asleep when energy is below 50 percent', () => {
+  const now = Date.now();
+  const state = {
+    ...fresh(now - 2 * MINUTE),
+    energy: 40,
+    satiety: 80,
+    sleeping: false,
+    lastActivity: now - 2 * MINUTE,
+  };
+
+  const result = advance(state, now, settings);
+
+  assert.equal(result.state.sleeping, true);
+  assert.equal(result.effects.slept, true);
+  assert.equal(result.state.mood, 'sleeping');
+});
+
+test('tired pet does not re-sleep immediately after manual wake', () => {
+  const now = Date.now();
+  const sleeping = {
+    ...fresh(now - 10 * MINUTE),
+    energy: 40,
+    satiety: 80,
+    sleeping: true,
+    mood: 'sleeping' as const,
+    lastActivity: now - 10 * MINUTE,
+  };
+
+  const woke = applyEvent(sleeping, { type: 'wake' }, settings, now);
+  assert.equal(woke.state.sleeping, false);
+
+  const soon = advance(woke.state, now + 30_000, settings);
+  assert.equal(soon.state.sleeping, false);
+
+  const later = advance(woke.state, now + 2 * MINUTE, settings);
+  assert.equal(later.state.sleeping, true);
+});
+
 test('feeding consumes one snack and does nothing when the bowl is empty', () => {
   const now = Date.now();
   const fed = applyEvent({ ...fresh(now), snacks: 1 }, { type: 'feed' }, settings, now);

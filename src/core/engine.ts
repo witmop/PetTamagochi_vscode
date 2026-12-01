@@ -156,7 +156,21 @@ export function advance(state: PetState, now: number, settings: EngineSettings):
   const from = Math.max(effectiveFrom, now - MAX_OFFLINE_MS);
   const elapsed = Math.max(0, now - from);
   const idleThreshold = Math.max(1, settings.idleSleepMinutes) * MINUTE;
-  const sleepAt = next.lastActivity + idleThreshold;
+  const idleSleepAt = next.lastActivity + idleThreshold;
+  // Tired pets can doze off once they have been inactive for at least a minute.
+  // The grace period prevents an immediate re-sleep right after a manual wake.
+  const tiredGraceMs = MINUTE;
+  const tiredGraceAt = next.lastActivity + tiredGraceMs;
+  const tiredNow = !next.sleeping && next.energy < 50;
+  const tiredCrossAt =
+    !next.sleeping && !tiredNow && next.energy >= 50 && settings.decayEnabled
+      ? from + Math.max(0, (next.energy - 50) * 10) * MINUTE
+      : Number.POSITIVE_INFINITY;
+  const tiredCandidateAt = tiredNow ? from : tiredCrossAt;
+  const tiredSleepAt =
+    tiredCandidateAt <= now ? Math.max(tiredCandidateAt, tiredGraceAt) : Number.POSITIVE_INFINITY;
+  const effectiveTiredSleepAt = tiredSleepAt <= now ? tiredSleepAt : Number.POSITIVE_INFINITY;
+  const sleepAt = Math.min(idleSleepAt, effectiveTiredSleepAt);
 
   let awakeMs = 0;
   let sleepingMs = 0;
@@ -181,7 +195,7 @@ export function advance(state: PetState, now: number, settings: EngineSettings):
     effects.changed = true;
   }
 
-  const shouldSleep = !state.sleeping && now - next.lastActivity >= idleThreshold;
+  const shouldSleep = !state.sleeping && sleepAt <= now;
   if (shouldSleep) {
     next.sleeping = true;
     next.mood = 'sleeping';
