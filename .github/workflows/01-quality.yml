@@ -1,0 +1,60 @@
+name: Quality CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Types, behaviour and repository hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Engine unit tests
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee unit-tests.log
+
+      - name: Extension host smoke test
+        run: |
+          set -o pipefail
+          npm run smoke 2>&1 | tee smoke.log
+
+      - name: Package VSIX
+        run: npm run package
+
+      - name: Repository hygiene
+        run: npm run check:hygiene
+
+      - name: Documentation and AI declaration
+        run: npm run check:docs
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pet-tamagochi-vsix
+          path: '*.vsix'
+          if-no-files-found: error
+
+      - name: Publish run summary
+        if: always()
+        run: node tools/ci-summary.js unit-tests.log smoke.log >> "$GITHUB_STEP_SUMMARY"

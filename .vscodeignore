@@ -4,6 +4,8 @@
 .git/**
 src/**
 tools/**
+sim/**
+reports/**
 out/test/**
 docs/**
 **/*.map

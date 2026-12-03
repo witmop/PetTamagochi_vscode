@@ -3,5 +3,6 @@ out/
 *.vsix
 .vscode-test/
 coverage/
+reports/
 *.log
 .DS_Store

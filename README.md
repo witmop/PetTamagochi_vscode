@@ -1,6 +1,7 @@
 # Питомец-тамагочи для VS Code 🐾
 
-[![CI](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/ci.yml/badge.svg)](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/ci.yml)
+[![Quality CI](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/01-quality.yml/badge.svg)](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/01-quality.yml)
+[![Project CI](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/02-project.yml/badge.svg)](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/02-project.yml)
 
 Уютный пиксельный питомец, который живёт в боковой панели VS Code. Он ест
 написанный код и успешные сборки, засыпает, когда устал, мурчит от
@@ -16,6 +17,48 @@
 > Скриншоты сгенерированы из реального HTML/CSS webview-а расширения
 > (`npm run preview`), поэтому интерфейс на картинках совпадает с тем, что вы
 > увидите в редакторе.
+
+## Учебный проект AI Engineering Lab 2026
+
+Расширение выросло из личного проекта. В рамках итогового задания в него добавлен
+самостоятельный вклад, который виден в README, коде и истории коммитов:
+
+- **Детерминированный симулятор жизни** (`tools/simulate.js`) прогоняет реальный
+  игровой движок из `src/core` на сценарии `sim/scenarios/week.json`: семь дней
+  набора кода, сборок, кормления, поглаживаний и сна.
+- **Проверка поведения** — восемь инвариантов: диапазоны метров, автосон ниже
+  30% энергии, ручной сон только ниже 50%, пробуждение выше 80%, запрет
+  пробуждения кодом/сборками/едой/лаской, восстановление энергии без сытости и
+  рост настроения только от поглаживания.
+- **Наблюдаемый результат** — `report.json`, `report.md` и самодостаточный
+  HTML-дашборд `index.html` с CSS/SVG-графиками, полосами сна и лентой событий.
+- **Два независимых CI-процесса** — Quality CI проверяет код и поведение,
+  Project CI запускает симуляцию и публикует отчёт.
+- **Публикация** — отчёт выкладывается в GitHub Pages и прикладывается к запуску
+  как артефакт `life-week-report`.
+
+| Процесс | Файл | Что делает | Результат |
+| --- | --- | --- | --- |
+| **Quality CI** | `.github/workflows/01-quality.yml` | типы, 29 юнит-тестов, 46 проверок extension host, сборка VSIX, гигиена репозитория, проверка документов | VSIX-артефакт и сводка в Summary запуска |
+| **Project CI** | `.github/workflows/02-project.yml` | симуляция недели, проверка инвариантов, независимая проверка отчёта | артефакт `life-week-report` и [дашборд на GitHub Pages](https://witmop.github.io/PetTamagochi_vscode/) |
+
+Полезные ссылки: [Quality CI](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/01-quality.yml),
+[Project CI](https://github.com/witmop/PetTamagochi_vscode/actions/workflows/02-project.yml),
+[сценарий недели](sim/scenarios/week.json), [форма сдачи](SUBMISSION.md),
+[декларация моделей ИИ](AI_MODELS.md).
+
+### Что было раньше и что добавлено сейчас
+
+| Раньше (личный проект) | Добавлено в рамках задания |
+| --- | --- |
+| Питомец, два персонажа, сон, настроение, уровни, достижения, админ-панель | Симулятор недели, проверки инвариантов, JSON/Markdown/HTML-отчёты |
+| Один общий CI, который собирал VSIX | Раздельные Quality CI и Project CI с разными задачами |
+| Пользовательский README | Разделы про задачу, архитектуру, оба CI, сценарий и публикацию |
+| — | `AI_MODELS.md`, `SUBMISSION.md`, проверки документов и гигиены |
+
+Симулятор не заменяет игровые правила и не готовит отчёт заранее: он вызывает те
+же `advance()` и `applyEvent()`, что и расширение, а `reports/` генерируется при
+каждом запуске и не коммитится.
 
 ## Что умеет
 
@@ -174,7 +217,7 @@ npm run package
 `globalState` и может синхронизироваться средствами самого VS Code, если у вас
 включён Settings Sync.
 
-## Разработка
+## Архитектура
 
 ```
 src/
@@ -182,24 +225,72 @@ src/
   tracking/        набор текста, задачи и терминальные сборки
   ui/              sidebar/panel, строка состояния, HTML webview
   extension.ts     активация и команды
+  test/            юнит-тесты игрового движка
 media/             CSS, JS, два SVG-спрайта (Моти и Пингвинчик) и иконки
-tools/             генератор спрайтов, статичный preview и smoke-тест хоста
-src/test/          юнит-тесты игрового движка
+sim/scenarios/     входной сценарий недели для Project CI
+tools/             спрайты, preview, smoke-тест, симулятор и проверки CI
+reports/           сгенерированные отчёты (не коммитятся)
 ```
+
+Игровое ядро в `src/core` не импортирует `vscode`, поэтому тесты и симулятор
+запускаются в обычном Node. Webview не имеет доступа к Node и VS Code API:
+состояние приходит только через `postMessage`.
+
+## CI
+
+### Quality CI
+
+Запускается на `push` в `main`, на pull request и вручную. Проверяет актуальный
+код, а не заглушку:
+
+1. типы TypeScript (`npm run check`);
+2. 29 юнит-тестов игрового движка (`npm test`) — сон, пробуждение, настроение,
+   сытость, уровни;
+3. 46 проверок extension host (`npm run smoke`) — активация, команды, webview,
+   сохранение состояния;
+4. сборку VSIX (`npm run package`);
+5. гигиену репозитория (`npm run check:hygiene`);
+6. обязательные документы и декларацию ИИ (`npm run check:docs`).
+
+Каждый шаг назван отдельно, полный вывод тестов остаётся в логе, а в Summary
+запуска выводится сводка с количеством пройденных проверок. Любая ошибка честно
+делает запуск красным.
+
+### Project CI
+
+Запускается на `push` в `main`, вручную и раз в неделю по расписанию. На входе —
+сценарий `sim/scenarios/week.json`. Симулятор проходит 9511 минут жизни питомца,
+вызывая реальные `advance()` и `applyEvent()`, проверяет восемь инвариантов
+поведения и собирает:
+
+- `report.json` — полный таймлайн, дневные агрегаты, события и инварианты;
+- `report.md` — человекочитаемую сводку;
+- `index.html` — самодостаточный дашборд с CSS/SVG-графиками, полосами сна и
+  лентой событий.
+
+Отдельный шаг `npm run simulate:verify` заново читает артефакт и проверяет его
+полноту и согласованность. Отчёт публикуется в GitHub Pages и прикладывается к
+запуску как артефакт `life-week-report`. Если инвариант нарушен, симулятор
+завершается с кодом 1 и запуск становится красным.
+
+## Разработка
 
 ```bash
 npm install
-npm run check      # проверка типов
-npm test           # типы + компиляция + 29 тестов движка
-npm run smoke      # 28 проверок extension host на мок-версии vscode
-npm run sprites    # перегенерировать оба спрайт-листа в media/
-npm run preview    # перегенерировать docs/preview.html и docs/preview-penguin.html
-npm run package    # собрать .vsix
+npm run check          # проверка типов
+npm test               # типы + компиляция + 29 тестов движка
+npm run smoke          # 46 проверок extension host на мок-версии vscode
+npm run simulate       # прогнать неделю и собрать отчёты в reports/life-week
+npm run simulate:verify # проверить полноту сгенерированного отчёта
+npm run check:hygiene  # проверить отслеживаемые файлы на мусор и секреты
+npm run check:docs     # проверить AI_MODELS.md, SUBMISSION.md и README
+npm run sprites        # перегенерировать оба спрайт-листа в media/
+npm run preview        # перегенерировать docs/preview.html и docs/preview-penguin.html
+npm run package        # собрать .vsix
 ```
 
-Игровое ядро в `src/core` не импортирует `vscode`, поэтому тесты запускаются в
-обычном Node. Webview не имеет доступа к Node и VS Code API: состояние
-приходит только через `postMessage`.
+`reports/` создаётся симулятором и добавлен в `.gitignore`: в репозиторий
+попадает только входной сценарий, а результат каждый раз создаётся заново.
 
 ## Лицензия
 

@@ -1,0 +1,126 @@
+{
+  "title": "Неделя разработчика с питомцем",
+  "description": "Детерминированный сценарий на семь дней: рабочие сессии, успешные и неудачные сборки, кормления, поглаживания, ручной сон и пробуждение. Симулятор прогоняет те же правила, что и расширение.",
+  "seed": 20260302,
+  "start": "2026-03-02T09:00:00Z",
+  "species": "mochi",
+  "petName": "Моти",
+  "days": [
+    {
+      "label": "Понедельник",
+      "events": [
+        { "time": "09:10", "type": "typing", "lines": 18, "chars": 620 },
+        { "time": "10:05", "type": "typing", "lines": 22, "chars": 800 },
+        { "time": "11:00", "type": "buildSuccess" },
+        { "time": "12:00", "type": "sleep" },
+        { "time": "12:30", "type": "feed" },
+        { "time": "13:15", "type": "typing", "lines": 16, "chars": 540 },
+        { "time": "15:00", "type": "buildFailure" },
+        { "time": "16:00", "type": "sleep" },
+        { "time": "17:00", "type": "wake" },
+        { "time": "18:30", "type": "typing", "lines": 20, "chars": 700 },
+        { "time": "19:15", "type": "buildSuccess" },
+        { "time": "21:00", "type": "pet" },
+        { "time": "21:05", "type": "pet" },
+        { "time": "22:30", "type": "typing", "lines": 12, "chars": 400 }
+      ]
+    },
+    {
+      "label": "Вторник",
+      "events": [
+        { "time": "09:20", "type": "typing", "lines": 24, "chars": 880 },
+        { "time": "10:30", "type": "buildSuccess" },
+        { "time": "11:15", "type": "feed" },
+        { "time": "12:00", "type": "pet" },
+        { "time": "13:00", "type": "typing", "lines": 19, "chars": 640 },
+        { "time": "14:30", "type": "buildFailure" },
+        { "time": "15:30", "type": "typing", "lines": 15, "chars": 520 },
+        { "time": "17:00", "type": "buildSuccess" },
+        { "time": "18:00", "type": "pet" },
+        { "time": "19:00", "type": "feed" },
+        { "time": "20:30", "type": "typing", "lines": 21, "chars": 760 },
+        { "time": "22:00", "type": "sleep" }
+      ]
+    },
+    {
+      "label": "Среда",
+      "events": [
+        { "time": "09:05", "type": "typing", "lines": 28, "chars": 1050 },
+        { "time": "10:00", "type": "buildSuccess" },
+        { "time": "11:00", "type": "pet" },
+        { "time": "12:00", "type": "feed" },
+        { "time": "13:30", "type": "typing", "lines": 18, "chars": 600 },
+        { "time": "14:00", "type": "buildFailure" },
+        { "time": "15:00", "type": "typing", "lines": 26, "chars": 900 },
+        { "time": "16:30", "type": "buildSuccess" },
+        { "time": "18:00", "type": "feed" },
+        { "time": "19:00", "type": "pet" },
+        { "time": "20:00", "type": "typing", "lines": 14, "chars": 480 },
+        { "time": "21:30", "type": "pet" }
+      ]
+    },
+    {
+      "label": "Четверг",
+      "events": [
+        { "time": "09:15", "type": "typing", "lines": 20, "chars": 700 },
+        { "time": "10:45", "type": "buildSuccess" },
+        { "time": "11:30", "type": "feed" },
+        { "time": "12:30", "type": "typing", "lines": 17, "chars": 580 },
+        { "time": "13:30", "type": "buildFailure" },
+        { "time": "14:00", "type": "pet" },
+        { "time": "15:30", "type": "typing", "lines": 23, "chars": 820 },
+        { "time": "17:00", "type": "buildSuccess" },
+        { "time": "18:30", "type": "feed" },
+        { "time": "19:30", "type": "typing", "lines": 11, "chars": 380 },
+        { "time": "20:00", "type": "sleep" },
+        { "time": "21:00", "type": "wake" }
+      ]
+    },
+    {
+      "label": "Пятница",
+      "events": [
+        { "time": "09:00", "type": "typing", "lines": 28, "chars": 980 },
+        { "time": "10:15", "type": "buildSuccess" },
+        { "time": "11:00", "type": "pet" },
+        { "time": "11:30", "type": "feed" },
+        { "time": "12:45", "type": "typing", "lines": 16, "chars": 540 },
+        { "time": "14:00", "type": "buildFailure" },
+        { "time": "15:15", "type": "typing", "lines": 25, "chars": 860 },
+        { "time": "16:30", "type": "buildSuccess" },
+        { "time": "17:30", "type": "feed" },
+        { "time": "18:30", "type": "pet" },
+        { "time": "19:30", "type": "typing", "lines": 13, "chars": 440 },
+        { "time": "21:00", "type": "pet" }
+      ]
+    },
+    {
+      "label": "Суббота",
+      "events": [
+        { "time": "11:00", "type": "typing", "lines": 28, "chars": 1400 },
+        { "time": "12:00", "type": "buildSuccess" },
+        { "time": "13:00", "type": "feed" },
+        { "time": "14:00", "type": "pet" },
+        { "time": "15:30", "type": "typing", "lines": 22, "chars": 780 },
+        { "time": "17:00", "type": "buildSuccess" },
+        { "time": "18:00", "type": "feed" },
+        { "time": "19:00", "type": "pet" },
+        { "time": "20:30", "type": "typing", "lines": 9, "chars": 320 }
+      ]
+    },
+    {
+      "label": "Воскресенье",
+      "events": [
+        { "time": "10:30", "type": "typing", "lines": 28, "chars": 1200 },
+        { "time": "11:30", "type": "buildSuccess" },
+        { "time": "12:30", "type": "feed" },
+        { "time": "13:30", "type": "pet" },
+        { "time": "15:00", "type": "typing", "lines": 18, "chars": 640 },
+        { "time": "16:00", "type": "buildFailure" },
+        { "time": "17:00", "type": "buildSuccess" },
+        { "time": "18:00", "type": "feed" },
+        { "time": "19:00", "type": "pet" },
+        { "time": "20:00", "type": "typing", "lines": 12, "chars": 420 }
+      ]
+    }
+  ]
+}
