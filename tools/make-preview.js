@@ -55,6 +55,10 @@ function buildPreview(species) {
     )
     .replace('id="petSprite" data-mood="idle"', 'id="petSprite" data-mood="happy"')
     .replace('Lv.<span id="level">1</span>', 'Lv.<span id="level">6</span>')
+    .replace('Монеты: 0', 'Монеты: 30')
+    .replace('id="coinBalance">0', 'id="coinBalance">30')
+    .replace('class="crown" id="crown"', 'class="crown is-hidden" id="crown"')
+    .replace('aria-hidden="true" hidden>\n          <use id="petAccessoryArt"></use>', 'aria-hidden="true">\n          <use id="petAccessoryArt" href="#item-bow"></use>')
     .replace(
       '<span class="pet-title" id="petTitle">Малыш</span>',
       '<span class="pet-title" id="petTitle">Джуниор</span>',

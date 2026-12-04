@@ -4,7 +4,10 @@
  * plain Node and reused by a future web version.
  */
 
-export const STATE_VERSION = 1;
+import type { ShopItemId } from './shop';
+
+export const STATE_VERSION = 3;
+export const MAX_LEVEL = 99;
 
 export type Mood = 'idle' | 'happy' | 'eating' | 'sleeping' | 'sad' | 'loving';
 
@@ -40,6 +43,9 @@ export interface PetState {
   level: number;
   /** XP accumulated inside the current level. */
   xp: number;
+  coins: number;
+  ownedItems: ShopItemId[];
+  equippedItem: ShopItemId | null;
 
   /** 0..100 — food meter. */
   satiety: number;
@@ -109,7 +115,9 @@ export interface PetEffects {
   noSnacks?: boolean;
   sleepBlocked?: boolean;
   snackEarned?: number;
+  codeFragments?: number;
   levelUps?: number;
+  coinsEarned?: number;
   newLevel?: number;
   achievements?: AchievementId[];
   reaction?: ReactionKind;
@@ -144,6 +152,9 @@ export function createPetState(
     species,
     level: 1,
     xp: 0,
+    coins: 0,
+    ownedItems: [],
+    equippedItem: null,
     satiety: 78,
     energy: 86,
     happiness: 74,
@@ -208,8 +219,14 @@ export function mergeEffects(...parts: Array<PetEffects | undefined>): PetEffect
     if (part.snackEarned) {
       result.snackEarned = (result.snackEarned ?? 0) + part.snackEarned;
     }
+    if (part.codeFragments) {
+      result.codeFragments = Math.max(result.codeFragments ?? 0, part.codeFragments);
+    }
     if (part.levelUps) {
       result.levelUps = (result.levelUps ?? 0) + part.levelUps;
+    }
+    if (part.coinsEarned) {
+      result.coinsEarned = (result.coinsEarned ?? 0) + part.coinsEarned;
     }
     if (part.newLevel) {
       result.newLevel = Math.max(result.newLevel ?? 0, part.newLevel);

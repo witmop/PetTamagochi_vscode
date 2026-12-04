@@ -14,11 +14,15 @@ const IGNORED_LANGUAGES = new Set([
 ]);
 
 const IGNORED_SCHEMES = new Set(['output', 'git', 'gitlens', 'vscode', 'comment', 'walkthrough', 'search-editor']);
+const PREVIEW_LENGTH = 14;
+const PREVIEW_LIMIT = 3;
+const PREVIEW_BUFFER_LIMIT = 128;
 
 export interface TypingBatch {
   lines: number;
   chars: number;
   at: number;
+  codePreview: string[];
 }
 
 /**
@@ -30,6 +34,9 @@ export class TypingTracker implements vscode.Disposable {
   private readonly disposable: vscode.Disposable;
   private pendingLines = 0;
   private pendingChars = 0;
+  private pendingCode = '';
+  private pendingCodeEnd: number | undefined;
+  private pendingCodeDocument = '';
   private timer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
@@ -57,8 +64,14 @@ export class TypingTracker implements vscode.Disposable {
     // Only the document in the active editor counts. This filters formatters,
     // git operations and other programmatic edits happening in the background.
     const active = vscode.window.activeTextEditor?.document;
-    if (!active || active.uri.toString() !== document.uri.toString()) {
+    const documentUri = document.uri.toString();
+    if (!active || active.uri.toString() !== documentUri) {
       return;
+    }
+    if (this.pendingCodeDocument !== documentUri) {
+      this.pendingCode = '';
+      this.pendingCodeEnd = undefined;
+      this.pendingCodeDocument = documentUri;
     }
 
     const limit = Math.max(1, this.maxLines());
@@ -67,6 +80,9 @@ export class TypingTracker implements vscode.Disposable {
 
     for (const change of event.contentChanges) {
       const text = change.text;
+      const adjacent = event.contentChanges.length === 1 && this.pendingCodeEnd !== undefined &&
+        this.pendingCodeDocument === documentUri && this.pendingCodeEnd === change.rangeOffset;
+      this.pendingCodeEnd = undefined;
       if (text.length === 0 || text.length > 2_000) {
         continue;
       }
@@ -81,6 +97,14 @@ export class TypingTracker implements vscode.Disposable {
       lines += newlineCount;
       const visibleChars = text.replace(/\s/g, '').length;
       chars += Math.min(visibleChars, 1_000);
+      if (visibleChars > 0 || (adjacent && this.pendingCode.length > 0)) {
+        const separator = !adjacent && this.pendingCode.length > 0 ? '\n' : '';
+        const fragment = adjacent ? text : text.trimStart();
+        this.pendingCode += (separator + fragment).slice(0, PREVIEW_BUFFER_LIMIT - this.pendingCode.length);
+        if (event.contentChanges.length === 1 && Number.isInteger(change.rangeOffset)) {
+          this.pendingCodeEnd = change.rangeOffset + text.length;
+        }
+      }
     }
 
     if (lines === 0 && chars === 0) {
@@ -110,13 +134,28 @@ export class TypingTracker implements vscode.Disposable {
     if (this.pendingLines === 0 && this.pendingChars === 0) {
       return;
     }
+    const codePreview: string[] = [];
+    for (const line of this.pendingCode.split(/\r?\n/)) {
+      const characters = [...line.replace(/\t/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()];
+      for (let offset = 0; offset < characters.length && codePreview.length < PREVIEW_LIMIT; offset += PREVIEW_LENGTH) {
+        const snippet = characters.slice(offset, offset + PREVIEW_LENGTH).join('').trim();
+        if (snippet) {
+          codePreview.push(snippet);
+        }
+      }
+    }
+
     const batch: TypingBatch = {
       lines: this.pendingLines,
       chars: this.pendingChars,
       at: Date.now(),
+      codePreview,
     };
     this.pendingLines = 0;
     this.pendingChars = 0;
+    this.pendingCode = '';
+    this.pendingCodeEnd = undefined;
+    this.pendingCodeDocument = '';
     this.onBatch(batch);
   }
 }

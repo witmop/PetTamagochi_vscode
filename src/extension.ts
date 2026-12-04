@@ -42,7 +42,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const typingTracker = new TypingTracker(
     (batch) => {
-      controller.dispatch({ type: 'typing', lines: batch.lines, chars: batch.chars }, batch.at);
+      controller.dispatch({ type: 'typing', lines: batch.lines, chars: batch.chars }, batch.at, batch.codePreview);
     },
     () => readSettings().maxLinesPerChange,
   );
@@ -79,6 +79,7 @@ export function activate(context: vscode.ExtensionContext): void {
       controller.dispatch({ type: controller.pet.sleeping ? 'wake' : 'sleep' }),
     ),
     vscode.commands.registerCommand('petTamagochi.showStats', () => ui.showStats()),
+    vscode.commands.registerCommand('petTamagochi.shop', () => ui.showShop()),
     vscode.commands.registerCommand('petTamagochi.rename', () => ui.renamePet()),
     vscode.commands.registerCommand('petTamagochi.chooseSpecies', () => ui.chooseSpecies()),
     vscode.commands.registerCommand('petTamagochi.reset', () => ui.resetPet()),

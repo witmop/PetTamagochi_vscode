@@ -12,6 +12,7 @@
   "command.pet": "Погладить питомца",
   "command.toggleSleep": "Спать / Проснуться",
   "command.showStats": "Показать статистику",
+  "command.shop": "Открыть магазин питомца",
   "command.rename": "Переименовать питомца",
   "command.chooseSpecies": "Сменить персонажа",
   "command.reset": "Сбросить питомца",

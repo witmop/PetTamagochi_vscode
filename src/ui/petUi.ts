@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { ACHIEVEMENTS, achievementById } from '../core/achievements';
 import { moodLabel } from '../core/progression';
+import { COINS_PER_LEVEL, SHOP_ITEMS, shopItemById, type ShopItemId } from '../core/shop';
 import { PET_SPECIES, speciesInfo } from '../core/species';
 import type { AchievementId, Mood, PetSpecies } from '../core/types';
 import type { PetController, PetSnapshot, PetUpdate } from '../petController';
@@ -17,11 +18,17 @@ interface SpeciesPickItem extends vscode.QuickPickItem {
   species: PetSpecies;
 }
 
+interface ShopPickItem extends vscode.QuickPickItem {
+  itemId: ShopItemId | null;
+}
+
 interface IncomingMessage {
   type?: unknown;
   action?: unknown;
   meter?: unknown;
   value?: unknown;
+  level?: unknown;
+  coins?: unknown;
 }
 
 const BUILD_SUCCESS_LINES = [
@@ -162,6 +169,10 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
         detail: snapshot.title,
       },
       {
+        label: '$(credit-card) Монеты',
+        description: state.coins.toLocaleString('ru-RU'),
+      },
+      {
         label: '$(flame) Серия',
         description: `${state.streakDays} дн. подряд · рекорд ${state.bestStreak}`,
       },
@@ -266,9 +277,69 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
     this.broadcastReaction({ text, fx: 'celebrate', duration: 7_000 });
   }
 
+  async showShop(): Promise<void> {
+    const state = this.controller.pet;
+    const items: ShopPickItem[] = SHOP_ITEMS.map((item) => {
+      const owned = state.ownedItems.includes(item.id);
+      const equipped = state.equippedItem === item.id;
+      return {
+        label: item.name,
+        description: equipped ? 'Надето' : owned ? 'В гардеробе · надеть' : `Цена: ${item.price} монет`,
+        detail: !owned && state.coins < item.price ? `Не хватает монет: ${item.price - state.coins}` : undefined,
+        itemId: item.id,
+      };
+    });
+    if (state.equippedItem) {
+      items.unshift({ label: 'Снять головной убор', itemId: null });
+    }
+
+    const picked = await vscode.window.showQuickPick(items, {
+      title: `Головные уборы · Монеты: ${state.coins}`,
+      placeHolder: `За каждый новый уровень начисляется ${COINS_PER_LEVEL} монет`,
+    });
+    if (!picked) {
+      return;
+    }
+    if (picked.itemId === null) {
+      this.controller.equipItem(null);
+      return;
+    }
+
+    const item = shopItemById(picked.itemId);
+    if (!item) {
+      return;
+    }
+    if (this.controller.pet.ownedItems.includes(item.id)) {
+      this.controller.equipItem(item.id);
+      return;
+    }
+    if (this.controller.pet.coins < item.price) {
+      void vscode.window.showWarningMessage(`Не хватает монет для покупки «${item.name}».`);
+      return;
+    }
+    const confirmed = await vscode.window.showInformationMessage(
+      `Купить «${item.name}» за ${item.price} монет?`,
+      { modal: true },
+      'Купить',
+    );
+    if (confirmed !== 'Купить') {
+      return;
+    }
+    const result = this.controller.buyItem(item.id);
+    if (result === 'purchased') {
+      void vscode.window.showInformationMessage(
+        `Покупка «${item.name}» добавлена в гардероб. Баланс: ${this.controller.pet.coins} монет.`,
+      );
+    } else if (result === 'insufficient-coins') {
+      void vscode.window.showWarningMessage(`Не хватает монет для покупки «${item.name}».`);
+    } else if (result === 'already-owned') {
+      this.controller.equipItem(item.id);
+    }
+  }
+
   async resetPet(): Promise<void> {
     const answer = await vscode.window.showWarningMessage(
-      'Сбросить питомца? Весь прогресс, уровень и достижения будут потеряны.',
+      'Сбросить питомца? Прогресс, достижения, монеты и гардероб будут потеряны.',
       { modal: true },
       'Сбросить',
     );
@@ -344,6 +415,9 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
       case 'stats':
         await this.showStats();
         break;
+      case 'shop':
+        await this.showShop();
+        break;
       case 'settings':
         await vscode.commands.executeCommand('workbench.action.openSettings', 'petTamagochi');
         break;
@@ -375,6 +449,11 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
           this.controller.setMeter(message.meter as 'satiety' | 'energy' | 'happiness', message.value);
         }
         break;
+      case 'adminProgress': {
+        const accepted = this.controller.setAdminProgress({ level: message.level, coins: message.coins });
+        void webview.postMessage({ type: 'adminProgressResult', accepted });
+        break;
+      }
       case 'openPanel':
         this.openPanel();
         break;
@@ -384,8 +463,13 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
   }
 
   private handleUpdate(update: PetUpdate): void {
+    const effects = update.effects;
     for (const webview of this.webviews) {
-      void webview.postMessage({ type: 'state', snapshot: update.snapshot });
+      void webview.postMessage({
+        type: 'state',
+        snapshot: update.snapshot,
+        codePreview: update.codePreview,
+      });
     }
     this.updatePanelTitle();
 
@@ -394,9 +478,8 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
       this.broadcastReaction(reaction);
     }
 
-    const effects = update.effects;
     if (effects.levelUps) {
-      this.notifyLevelUp(update.snapshot);
+      this.notifyLevelUp(update.snapshot, effects.coinsEarned ?? 0);
     }
     if (effects.achievements?.length) {
       this.notifyAchievements(effects.achievements);
@@ -420,6 +503,9 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
       const parts: string[] = [];
       if (effects.levelUps) {
         parts.push(`Новый уровень — Lv.${state.level}!`);
+        if (effects.coinsEarned) {
+          parts.push(`+${effects.coinsEarned} монет.`);
+        }
       }
       if (effects.achievements?.length) {
         const titles = effects.achievements
@@ -493,12 +579,13 @@ export class PetUi implements vscode.WebviewViewProvider, vscode.Disposable {
     return undefined;
   }
 
-  private notifyLevelUp(snapshot: PetSnapshot): void {
+  private notifyLevelUp(snapshot: PetSnapshot, coins: number): void {
     if (!readSettings().notifications) {
       return;
     }
+    const reward = coins > 0 ? ` +${coins} монет.` : '';
     void vscode.window.showInformationMessage(
-      `⭐ ${snapshot.state.name} достиг Lv.${snapshot.state.level} и теперь зовётся «${snapshot.title}».`,
+      `⭐ ${snapshot.state.name} достиг Lv.${snapshot.state.level} и теперь зовётся «${snapshot.title}».${reward}`,
     );
   }
 

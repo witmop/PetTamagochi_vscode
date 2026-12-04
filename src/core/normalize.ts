@@ -1,9 +1,11 @@
 import { ACHIEVEMENTS, refreshAchievements } from './achievements';
+import { COINS_PER_LEVEL, MAX_COINS, SHOP_ITEMS, shopItemById } from './shop';
 import { DEFAULT_SPECIES, isPetSpecies } from './species';
 import {
   clamp,
   createPetState,
   dayKey,
+  MAX_LEVEL,
   MAX_SNACKS,
   round1,
   STATE_VERSION,
@@ -14,6 +16,11 @@ import {
 
 const MOODS: Mood[] = ['idle', 'happy', 'eating', 'sleeping', 'sad', 'loving'];
 const ACHIEVEMENT_IDS = new Set<AchievementId>(ACHIEVEMENTS.map((entry) => entry.id));
+const RETIRED_CLOTHING_PRICES = [
+  ['scarf', 30],
+  ['striped-shirt', 50],
+  ['puffer-vest', 70],
+] as const;
 
 function number(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -48,7 +55,15 @@ export function normalizeState(raw: unknown, now = Date.now(), fallbackName = 'Ð
   const data = raw as Record<string, unknown>;
   const name = str(data.name, fallbackName);
   const species = isPetSpecies(data.species) ? data.species : DEFAULT_SPECIES;
-  const level = integer(data.level, base.level, 1, 99);
+  const level = integer(data.level, base.level, 1, MAX_LEVEL);
+  const legacyCoins = data.version === undefined || data.version === 1 ? (level - 1) * COINS_PER_LEVEL : 0;
+  const savedItems: unknown[] = Array.isArray(data.ownedItems) ? data.ownedItems : [];
+  const ownedItems = SHOP_ITEMS.map((item) => item.id).filter((id) => savedItems.includes(id));
+  const equippedItem = shopItemById(data.equippedItem)?.id;
+  const clothingRefund = data.version === 2
+    ? RETIRED_CLOTHING_PRICES.reduce((total, [id, price]) => total + (savedItems.includes(id) ? price : 0), 0)
+    : 0;
+  const savedCoins = integer(data.coins, legacyCoins, 0, MAX_COINS);
   const lastTickRaw = number(data.lastTick, now);
   const lastTick = Math.min(now, Math.max(0, lastTickRaw));
   const lastActivity = Math.min(now, Math.max(0, number(data.lastActivity, lastTick)));
@@ -65,6 +80,9 @@ export function normalizeState(raw: unknown, now = Date.now(), fallbackName = 'Ð
     species,
     level,
     xp: Math.max(0, number(data.xp, base.xp)),
+    coins: Math.min(MAX_COINS, savedCoins + clothingRefund),
+    ownedItems,
+    equippedItem: equippedItem && ownedItems.includes(equippedItem) ? equippedItem : null,
     satiety: round1(clamp(number(data.satiety, base.satiety))),
     energy: round1(clamp(number(data.energy, base.energy))),
     happiness: round1(clamp(number(data.happiness, base.happiness))),

@@ -13,6 +13,10 @@
   const speech = byId('speech');
   const speechText = byId('speechText');
   const crown = byId('crown');
+  const accessory = byId('petAccessory');
+  const accessoryArt = byId('petAccessoryArt');
+  const shopBtn = byId('shopBtn');
+  const coinBalance = byId('coinBalance');
   const bowl = byId('bowl');
   const foodBalls = Array.from(document.querySelectorAll('.food-ball'));
   const snackCount = byId('snackCount');
@@ -21,6 +25,10 @@
   const sleepBtn = byId('sleepBtn');
   const sleepLabel = byId('sleepLabel');
   const adminBtn = byId('adminBtn');
+  const adminProgress = byId('adminProgress');
+  const adminLevel = byId('adminLevel');
+  const adminCoins = byId('adminCoins');
+  const adminProgressStatus = byId('adminProgressStatus');
   const adminSatiety = byId('adminSatiety');
   const adminEnergy = byId('adminEnergy');
   const adminHappiness = byId('adminHappiness');
@@ -35,6 +43,7 @@
   const settingsBtn = byId('settingsBtn');
   const hint = byId('hint');
   const fxLayer = byId('fx');
+  const codeFx = byId('codeFx');
   const xpBar = byId('xpBar');
   const xpText = byId('xpText');
   const xpTrack = byId('xpTrack');
@@ -160,11 +169,15 @@
   };
 
   let snapshot = null;
+  let editingLevel = false;
+  let editingCoins = false;
   let currentMood = '';
   let speechLockUntil = 0;
   let speechTimer = 0;
   let lastPhrase = '';
   let lastPetClickAt = 0;
+  let codeChewTimer = 0;
+  let codeCleanupTimer = 0;
 
   function motionAllowed() {
     return app.dataset.motion !== 'off';
@@ -178,6 +191,9 @@
     } else {
       // Explicitly enabled animations must ignore the OS media query.
       app.dataset.motion = 'force';
+    }
+    if (!motionAllowed()) {
+      clearCodeEffects();
     }
   }
 
@@ -259,6 +275,17 @@
     app.dataset.admin = String(Boolean(state.adminMode));
     app.dataset.static = String(Boolean(state.staticSprite));
     app.dataset.typing = String(Boolean(data.typingActive));
+    if (!state.adminMode) {
+      editingLevel = false;
+      editingCoins = false;
+      adminProgressStatus.textContent = '';
+    }
+    if (!editingLevel) {
+      adminLevel.value = String(state.level);
+    }
+    if (!editingCoins) {
+      adminCoins.value = String(state.coins);
+    }
     adminSatiety.value = String(Math.round(state.satiety));
     adminEnergy.value = String(Math.round(state.energy));
     adminHappiness.value = String(Math.round(state.happiness));
@@ -268,6 +295,11 @@
     adminStatic.checked = Boolean(state.staticSprite);
     adminMood.value = state.sleeping ? 'sleeping' : state.mood;
     app.classList.toggle('sleeping', Boolean(state.sleeping));
+    if (state.sleeping) {
+      clearCodeEffects();
+    } else if (state.staticSprite) {
+      sprite.classList.remove('is-code-eating');
+    }
 
     sprite.dataset.mood = mood;
     sprite.dataset.species = species;
@@ -281,6 +313,8 @@
     petName.textContent = state.name;
     petTitle.textContent = data.title || 'Малыш';
     level.textContent = String(state.level);
+    coinBalance.textContent = formatNumber(state.coins);
+    shopBtn.setAttribute('aria-label', 'Магазин питомца. Монеты: ' + coinBalance.textContent);
 
     setMeter('satiety', state.satiety);
     setMeter('energy', state.energy);
@@ -306,7 +340,14 @@
     sleepBtn.setAttribute('aria-pressed', state.sleeping ? 'true' : 'false');
     sleepBtn.title = state.sleeping ? 'Разбудить питомца' : 'Уложить питомца спать';
 
-    crown.classList.toggle('is-hidden', state.level < 5 || state.sleeping || mood === 'sleeping');
+    const asleep = state.sleeping || mood === 'sleeping';
+    crown.classList.toggle('is-hidden', state.level < 5 || asleep || Boolean(state.equippedItem));
+    accessory.toggleAttribute('hidden', asleep || !state.equippedItem);
+    if (state.equippedItem) {
+      accessoryArt.setAttribute('href', '#item-' + state.equippedItem);
+    } else {
+      accessoryArt.removeAttribute('href');
+    }
 
     const visibleFood = state.snacks <= 0 ? 0 : Math.min(3, Math.ceil(state.snacks / 3));
     foodBalls.forEach((ball, index) => ball.classList.toggle('visible', index < visibleFood));
@@ -352,6 +393,50 @@
     } else if (kind === 'shake') {
       shake(feedBtn);
     }
+  }
+
+  function clearCodeEffects() {
+    window.clearTimeout(codeChewTimer);
+    window.clearTimeout(codeCleanupTimer);
+    codeFx.replaceChildren();
+    sprite.classList.remove('is-code-eating');
+  }
+
+  function playCodeEffects(codePreview) {
+    if (!Array.isArray(codePreview) || codePreview.length === 0 ||
+        !motionAllowed() || document.hidden || !snapshot || snapshot.state.sleeping ||
+        codeFx.hasChildNodes()) {
+      return;
+    }
+
+    const paths = [[-94, -38], [90, -48], [84, 25]];
+    const fragments = codePreview.slice(0, paths.length);
+    const flightMs = 520;
+    const intervalMs = 115;
+    codeFx.style.setProperty('--code-flight-time', flightMs + 'ms');
+
+    fragments.forEach((text, index) => {
+      const [x, y] = paths[index];
+      const piece = document.createElement('span');
+      piece.className = 'code-fragment';
+      piece.textContent = text;
+      piece.style.setProperty('--code-x', x + 'px');
+      piece.style.setProperty('--code-y', y + 'px');
+      piece.style.setProperty('--code-delay', index * intervalMs + 'ms');
+      codeFx.appendChild(piece);
+    });
+
+    const lastArrival = flightMs + (fragments.length - 1) * intervalMs;
+    const sparkle = document.createElement('span');
+    sparkle.className = 'code-swallow-flash';
+    sparkle.style.animationDelay = lastArrival - 40 + 'ms';
+    codeFx.appendChild(sparkle);
+    codeChewTimer = window.setTimeout(() => {
+      if (!snapshot.state.staticSprite) {
+        sprite.classList.add('is-code-eating');
+      }
+    }, flightMs - 165);
+    codeCleanupTimer = window.setTimeout(clearCodeEffects, lastArrival + 260);
   }
 
   function spawnConfetti() {
@@ -444,6 +529,28 @@
   });
 
   adminBtn.addEventListener('click', () => postAction('adminToggle'));
+  adminLevel.addEventListener('input', () => {
+    editingLevel = true;
+    adminProgressStatus.textContent = '';
+  });
+  adminCoins.addEventListener('input', () => {
+    editingCoins = true;
+    adminProgressStatus.textContent = '';
+  });
+  adminProgress.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!snapshot?.state.adminMode || (!editingLevel && !editingCoins)) {
+      return;
+    }
+    vscode.postMessage({
+      type: 'action',
+      action: 'adminProgress',
+      level: editingLevel ? adminLevel.valueAsNumber : undefined,
+      coins: editingCoins ? adminCoins.valueAsNumber : undefined,
+    });
+    editingLevel = false;
+    editingCoins = false;
+  });
   adminSleep.addEventListener('click', () => {
     const next = !snapshot?.state.sleeping;
     vscode.postMessage({ type: 'action', action: 'adminSleep', value: next });
@@ -472,6 +579,7 @@
   );
 
   statsBtn.addEventListener('click', () => postAction('stats'));
+  shopBtn.addEventListener('click', () => postAction('shop'));
   speciesBtn.addEventListener('click', () => postAction('species'));
   settingsBtn.addEventListener('click', () => postAction('settings'));
 
@@ -482,6 +590,9 @@
     }
     if (message.type === 'state') {
       renderState(message.snapshot);
+      playCodeEffects(message.codePreview);
+    } else if (message.type === 'adminProgressResult' && snapshot?.state.adminMode) {
+      adminProgressStatus.textContent = message.accepted ? 'Изменения применены.' : 'Проверь уровень и баланс.';
     } else if (message.type === 'reaction') {
       if (message.text) {
         showSpeech(message.text, message.duration || 6_500, true);
@@ -494,7 +605,9 @@
 
   document.addEventListener('visibilitychange', () => {
     app.classList.toggle('is-hidden', document.hidden);
-    if (!document.hidden) {
+    if (document.hidden) {
+      clearCodeEffects();
+    } else {
       vscode.postMessage({ type: 'refresh' });
     }
   });

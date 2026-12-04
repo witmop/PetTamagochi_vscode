@@ -2,7 +2,7 @@
   "name": "pet-tamagochi",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.1.0",
+  "version": "0.1.6",
   "publisher": "witmop",
   "license": "MIT",
   "repository": {
@@ -109,6 +109,12 @@
         "title": "%command.showStats%",
         "category": "%command.category%",
         "icon": "$(graph)"
+      },
+      {
+        "command": "petTamagochi.shop",
+        "title": "%command.shop%",
+        "category": "%command.category%",
+        "icon": "$(credit-card)"
       },
       {
         "command": "petTamagochi.rename",

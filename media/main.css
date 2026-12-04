@@ -114,6 +114,29 @@ button {
   white-space: nowrap;
 }
 
+.shop-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 2px solid var(--pixel-ink);
+  background: var(--pixel-cream);
+  color: var(--pixel-ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--pixel-shadow);
+}
+
+.shop-chip:hover {
+  background: var(--pixel-gold);
+}
+
+.shop-chip:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, var(--pixel-gold));
+  outline-offset: 2px;
+}
+
 /* ── scene ──────────────────────────────────────────────────────────────── */
 
 .scene {
@@ -409,6 +432,12 @@ button {
   --sprite-speed: 0.7s;
 }
 
+/* During a bite, use the eating row while the saved mood remains active. */
+.pet-sprite.is-code-eating {
+  --row-y: -256px;
+  --sprite-speed: 0.62s;
+}
+
 @keyframes sprite-x {
   from {
     background-position-x: 0px;
@@ -439,6 +468,25 @@ button {
 
 .crown.is-hidden {
   display: none;
+}
+
+.pet-accessory {
+  position: absolute;
+  z-index: 6;
+  top: 24px;
+  left: 50%;
+  width: 40px;
+  height: 27px;
+  transform: translateX(-50%);
+  filter: drop-shadow(2px 2px 0 rgba(7, 6, 23, 0.4));
+}
+
+.pet-accessory[hidden] {
+  display: none;
+}
+
+.app[data-species="penguin"] .pet-accessory {
+  top: 0;
 }
 
 .app[data-level-tier="senior"] .crown {
@@ -581,6 +629,72 @@ button {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+}
+
+.code-fx {
+  position: absolute;
+  z-index: 8;
+  top: 84px;
+  left: 50%;
+  pointer-events: none;
+}
+
+.app[data-species="penguin"] .code-fx {
+  top: 70px;
+}
+
+.code-fragment {
+  position: absolute;
+  max-width: 90px;
+  overflow: hidden;
+  padding: 2px 4px;
+  border: 1px solid #6cbea9;
+  background: #20233a;
+  color: #b7ffe3;
+  box-shadow: 2px 2px 0 #111328;
+  font: 700 10px/1.2 var(--vscode-editor-font-family, "Courier New", monospace);
+  white-space: pre;
+  text-overflow: ellipsis;
+  opacity: 0;
+  animation: code-fly var(--code-flight-time) cubic-bezier(0.45, 0, 0.82, 0.54) forwards;
+  animation-delay: var(--code-delay);
+}
+
+.code-swallow-flash {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: var(--pixel-cream);
+  box-shadow: -7px -3px 0 var(--pixel-mint), 6px -5px 0 var(--pixel-gold), 6px 5px 0 var(--pixel-mint);
+  opacity: 0;
+  animation: code-swallow 230ms steps(5, end) forwards;
+}
+
+@keyframes code-fly {
+  0% {
+    transform: translate(-50%, -50%) translate(var(--code-x), var(--code-y)) scale(0.9);
+    opacity: 0;
+  }
+  18% { opacity: 1; }
+  72% {
+    transform: translate(-50%, -50%) translate(calc(var(--code-x) * 0.28), calc(var(--code-y) * 0.18 - 7px)) scale(0.82);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.08);
+    opacity: 0;
+  }
+}
+
+@keyframes code-swallow {
+  from {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.7);
+    opacity: 0;
+  }
 }
 
 .confetti {
@@ -936,12 +1050,28 @@ button {
 }
 
 .admin-row select,
+.admin-row input[type="number"],
 .admin-btn {
   min-width: 0;
   border: 1px solid var(--pixel-ink);
   background: var(--vscode-button-secondaryBackground, #ece4d5);
   color: var(--vscode-button-secondaryForeground, #2b2438);
   font: inherit;
+}
+
+.admin-progress {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.admin-progress input,
+.admin-progress output {
+  grid-column: 2 / 4;
+}
+
+.admin-progress output:empty {
+  display: none;
 }
 
 .admin-btn {
@@ -958,7 +1088,7 @@ button {
 /* ── motion controls ────────────────────────────────────────────────────── */
 
 .app[data-static="true"] .pet-sprite,
-.app[data-typing="true"] .pet-sprite {
+.app[data-typing="true"] .pet-sprite:not(.is-code-eating) {
   animation: none !important;
   background-position-x: 0;
 }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, applyEvent } from '../core/engine';
 import { normalizeState } from '../core/normalize';
-import { displayMood, titleForLevel, xpForNextLevel } from '../core/progression';
+import { addXp, displayMood, titleForLevel, xpForNextLevel } from '../core/progression';
+import { buyShopItem, equipShopItem, MAX_COINS } from '../core/shop';
 import { DEFAULT_SPECIES, isPetSpecies, PET_SPECIES, speciesInfo } from '../core/species';
 import { createPetState, dayKey, type EngineSettings, type PetState } from '../core/types';
 
@@ -33,18 +34,98 @@ test('successful build feeds the pet, grants XP, snacks and an achievement', () 
   assert.equal(result.state.mood, 'eating');
   assert.ok(result.state.achievements.includes('first-build'));
   assert.ok(result.state.xp > 0);
+  assert.equal(result.state.coins, 0);
 });
 
-test('XP levels up the pet and grants a bonus snack', () => {
+test('XP levels up the pet and grants coins and a bonus snack', () => {
   const now = Date.now();
   const state = { ...fresh(now), xp: xpForNextLevel(1) - 5, snacks: 0 };
   const result = applyEvent(state, { type: 'buildSuccess' }, settings, now);
 
   assert.equal(result.state.level, 2);
   assert.equal(result.effects.levelUps, 1);
+  assert.equal(result.effects.coinsEarned, 10);
+  assert.equal(result.state.coins, 10);
+  assert.equal(state.coins, 0);
   assert.ok(result.state.snacks >= 3);
   assert.ok(result.state.achievements.includes('first-build'));
   assert.equal(titleForLevel(result.state.level), 'Малыш');
+});
+
+test('a level-up reports the coins that fit in a manually filled balance', () => {
+  const now = Date.now();
+  const state = { ...fresh(now), xp: xpForNextLevel(1) - 1, coins: MAX_COINS - 3 };
+  const result = applyEvent(state, { type: 'buildSuccess' }, settings, now);
+  assert.equal(result.state.coins, MAX_COINS);
+  assert.equal(result.effects.coinsEarned, 3);
+});
+
+test('XP pays for each level crossed up to the level cap', () => {
+  const state = { ...fresh(), level: 97, coins: 5 };
+  assert.equal(addXp(state, xpForNextLevel(97) + xpForNextLevel(98) + xpForNextLevel(99)), 2);
+  assert.equal(state.level, 99);
+  assert.equal(state.coins, 25);
+  assert.equal(addXp(state, 1_000), 0);
+  assert.equal(state.coins, 25);
+});
+
+test('shop validates purchases and lets the pet equip owned items for free', () => {
+  const state = normalizeState({ version: 1, level: 4 });
+  assert.equal(buyShopItem(state, 'unknown'), 'unknown-item');
+  assert.equal(buyShopItem(state, 'beanie'), 'insufficient-coins');
+  assert.equal(equipShopItem(state, 'bow'), undefined);
+
+  const purchase = buyShopItem(state, 'bow');
+  assert.ok(typeof purchase !== 'string');
+  assert.equal(state.coins, 30);
+  assert.deepEqual(state.ownedItems, []);
+  assert.equal(purchase.coins, 10);
+  assert.deepEqual(purchase.ownedItems, ['bow']);
+  assert.equal(purchase.equippedItem, 'bow');
+  assert.equal(buyShopItem(purchase, 'bow'), 'already-owned');
+
+  const unequipped = equipShopItem(purchase, null);
+  assert.ok(unequipped);
+  assert.equal(unequipped.equippedItem, null);
+  assert.equal(equipShopItem(unequipped, 'bow')?.coins, 10);
+});
+
+test('old saves receive coins once and new saves restore balance and wardrobe', () => {
+  const migrated = normalizeState({ version: 1, level: 3 });
+  assert.equal(migrated.coins, 20);
+  const purchase = buyShopItem(migrated, 'bow');
+  assert.ok(typeof purchase !== 'string');
+  const restored = normalizeState(JSON.parse(JSON.stringify(purchase)));
+  assert.equal(restored.coins, 0);
+  assert.deepEqual(restored.ownedItems, ['bow']);
+  assert.equal(restored.equippedItem, 'bow');
+
+  const repaired = normalizeState({
+    ...restored, coins: -12, ownedItems: ['bow', 'bow', 'unknown'], equippedItem: 'beanie',
+  });
+  assert.equal(repaired.coins, 0);
+  assert.deepEqual(repaired.ownedItems, ['bow']);
+  assert.equal(repaired.equippedItem, null);
+  assert.equal(normalizeState({ ...restored, level: 1, coins: 500 }).coins, 500);
+});
+
+test('upgrading a wardrobe refunds retired clothes once and keeps purchased headwear', () => {
+  const saved = {
+    version: 2,
+    level: 20,
+    coins: 25,
+    ownedItems: ['bow', 'beanie', 'scarf', 'scarf', 'striped-shirt', 'puffer-vest', 'unknown'],
+    equippedItem: 'bow',
+    equippedClothing: 'striped-shirt',
+  };
+  const migrated = normalizeState(saved);
+  assert.equal(migrated.coins, 175);
+  assert.deepEqual(migrated.ownedItems, ['bow', 'beanie']);
+  assert.equal(migrated.equippedItem, 'bow');
+  assert.equal('equippedClothing' in migrated, false);
+  assert.equal(normalizeState(JSON.parse(JSON.stringify(migrated))).coins, 175);
+  assert.equal(normalizeState({ ...saved, coins: MAX_COINS - 10 }).coins, MAX_COINS);
+  assert.equal(buyShopItem(migrated, 'scarf'), 'unknown-item');
 });
 
 test('failed build makes the pet sad but never kills it', () => {
@@ -73,6 +154,7 @@ test('typing does not wake a sleeping pet but still counts code', () => {
 
   assert.equal(result.state.sleeping, true);
   assert.equal(result.effects.woke, undefined);
+  assert.equal(result.effects.codeFragments, undefined);
   assert.equal(result.state.totalLines, 3);
   assert.equal(result.state.totalChars, 120);
   assert.ok(result.state.satiety > state.satiety);
@@ -86,7 +168,17 @@ test('typing enough code earns a snack', () => {
 
   assert.equal(result.state.snacks, state.snacks + 1);
   assert.equal(result.effects.snackEarned, 1);
+  assert.equal(result.effects.codeFragments, 3);
   assert.ok(result.state.linesSinceSnack < 32);
+});
+
+test('one character triggers one visual fragment without changing the saved mood', () => {
+  const now = Date.now();
+  const state = fresh(now);
+  const typing = applyEvent(state, { type: 'typing', lines: 0, chars: 1 }, settings, now);
+  assert.equal(typing.effects.codeFragments, 1);
+  assert.equal(typing.state.mood, state.mood);
+  assert.equal(applyEvent(state, { type: 'typing', lines: 0, chars: 0 }, settings, now).effects.codeFragments, undefined);
 });
 
 test('idle pet stays awake unless energy is low', () => {

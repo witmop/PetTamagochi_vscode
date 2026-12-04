@@ -1,9 +1,12 @@
 import * as vscode from 'vscode';
+import { refreshAchievements } from './core/achievements';
 import { advance, applyEvent } from './core/engine';
 import { displayMood, titleForLevel, xpForNextLevel } from './core/progression';
+import { buyShopItem, equipShopItem, MAX_COINS, type ShopItemId } from './core/shop';
 import { isPetSpecies, speciesInfo } from './core/species';
 import {
   createPetState,
+  MAX_LEVEL,
   MAX_SNACKS,
   type EngineSettings,
   type Mood,
@@ -35,6 +38,7 @@ export interface PetSnapshot {
 export interface PetUpdate {
   snapshot: PetSnapshot;
   effects: PetEffects;
+  codePreview?: readonly string[];
 }
 
 export class PetController implements vscode.Disposable {
@@ -81,7 +85,7 @@ export class PetController implements vscode.Disposable {
     };
   }
 
-  dispatch(event: PetEvent, now = Date.now()): PetEffects {
+  dispatch(event: PetEvent, now = Date.now(), codePreview?: readonly string[]): PetEffects {
     if (event.type === 'typing') {
       this.typingActive = true;
       if (this.typingTimer) {
@@ -94,7 +98,8 @@ export class PetController implements vscode.Disposable {
       }, 1_200);
     }
     const result = applyEvent(this.state, event, this.engineSettings(), now);
-    this.commit(result.state, result.effects);
+    const preview = result.effects.codeFragments ? codePreview?.slice(0, result.effects.codeFragments) : undefined;
+    this.commit(result.state, result.effects, preview);
     return result.effects;
   }
 
@@ -144,6 +149,51 @@ export class PetController implements vscode.Disposable {
     this.scheduleSave();
     this.refresh();
     return this.state.adminMode;
+  }
+
+  setAdminProgress(edit: { level?: unknown; coins?: unknown }): boolean {
+    if (!this.state.adminMode) {
+      return false;
+    }
+    const { level = this.state.level, coins = this.state.coins } = edit;
+    if (
+      typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > MAX_LEVEL ||
+      typeof coins !== 'number' || !Number.isInteger(coins) || coins < 0 || coins > MAX_COINS
+    ) {
+      return false;
+    }
+    if (level === this.state.level && coins === this.state.coins) {
+      return true;
+    }
+
+    const next = { ...this.state, level, coins };
+    if (level !== this.state.level) {
+      const maxXp = xpForNextLevel(level) - (level < MAX_LEVEL ? 1 : 0);
+      next.xp = Math.min(next.xp, maxXp);
+      next.achievements = [...next.achievements];
+      refreshAchievements(next);
+    }
+    this.commit(next, { changed: true, notable: false });
+    void this.flush();
+    return true;
+  }
+
+  buyItem(id: ShopItemId): 'purchased' | 'unknown-item' | 'already-owned' | 'insufficient-coins' {
+    const result = buyShopItem(this.state, id);
+    if (typeof result === 'string') {
+      return result;
+    }
+    this.commit(result, { changed: true, notable: false });
+    void this.flush();
+    return 'purchased';
+  }
+
+  equipItem(id: ShopItemId | null): void {
+    const result = equipShopItem(this.state, id);
+    if (result) {
+      this.commit(result, { changed: true, notable: false });
+      void this.flush();
+    }
   }
 
   toggleStaticSprite(): boolean {
@@ -261,12 +311,12 @@ export class PetController implements vscode.Disposable {
     };
   }
 
-  private commit(state: PetState, effects: PetEffects): void {
+  private commit(state: PetState, effects: PetEffects, codePreview?: readonly string[]): void {
     this.state = state;
     this.dirty = true;
     this.scheduleSave();
     if (effects.changed || effects.notable) {
-      this.emitter.fire({ snapshot: this.getSnapshot(), effects });
+      this.emitter.fire({ snapshot: this.getSnapshot(), effects, codePreview });
     }
   }
 

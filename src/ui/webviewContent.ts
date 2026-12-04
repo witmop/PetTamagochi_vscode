@@ -77,6 +77,26 @@ export function renderPetHtml(webview: vscode.Webview, extensionUri: vscode.Uri)
         <path fill="currentColor" d="M8 0 1 3v5c0 4 3 7 7 8 4-1 7-4 7-8V3L8 0Zm0 2.2 5 1.9V8c0 2.9-2 5.1-5 5.9C5 13.1 3 10.9 3 8V4.1l5-1.9Z" />
         <path fill="currentColor" d="M7 4h2v5H7V4Zm0 6h2v2H7v-2Z" />
       </symbol>
+      <symbol id="i-coin" viewBox="0 0 16 16">
+        <path fill="#2b2438" d="M5 0h6v2h3v3h2v6h-2v3h-3v2H5v-2H2v-3H0V5h2V2h3z" />
+        <path fill="#ffd166" d="M5 2h6v2h3v8h-3v2H5v-2H2V4h3z" />
+        <path fill="#af601f" d="M8 4h2v8H6v-2h2V7H6V5h2z" />
+      </symbol>
+      <symbol id="item-bow" viewBox="0 0 24 16">
+        <path fill="#2b2438" d="M0 2h5v2h4v2h6V4h4V2h5v12h-5v-2h-4v-2H9v2H5v2H0z" />
+        <path fill="#ff7aa2" d="M2 4h3v2h4v4H5v2H2zm20 0h-3v2h-4v4h4v2h3z" />
+        <path fill="#ffe1ec" d="M10 7h4v3h-4z" />
+      </symbol>
+      <symbol id="item-beanie" viewBox="0 0 24 16">
+        <path fill="#2b2438" d="M9 0h6v4h4v2h2v5h3v5H0v-5h3V6h2V4h4z" />
+        <path fill="#a8e6cf" d="M10 1h4v3h-4zM6 6h12v2h2v4H4V8h2z" />
+        <path fill="#63c17e" d="M2 12h20v2H2zM9 7h2v4H9zm4 0h2v4h-2z" />
+      </symbol>
+      <symbol id="item-wizard-hat" viewBox="0 0 24 16">
+        <path fill="#2b2438" d="M13 0h7v4h-4v5h3v3h5v4H0v-4h5V9h3V5h3V2h2z" />
+        <path fill="#a697eb" d="M13 2h5v1h-4v7h3v3h5v1H2v-1h5v-3h3V6h2V4h1z" />
+        <path fill="#ffd166" d="M11 8h2v2h2v2h-2v2h-2v-2H9v-2h2z" />
+      </symbol>
     </defs>
   </svg>
 
@@ -87,6 +107,10 @@ export function renderPetHtml(webview: vscode.Webview, extensionUri: vscode.Uri)
         <span class="pet-title" id="petTitle">Малыш</span>
       </div>
       <div class="level-chip" title="Уровень питомца">Lv.<span id="level">1</span></div>
+      <button type="button" class="shop-chip" id="shopBtn" title="Магазин питомца" aria-label="Магазин питомца. Монеты: 0">
+        <svg class="icon" aria-hidden="true"><use href="#i-coin"></use></svg>
+        <span id="coinBalance">0</span>
+      </button>
     </header>
 
     <section class="scene" id="scene" aria-label="Комната питомца">
@@ -111,6 +135,7 @@ export function renderPetHtml(webview: vscode.Webview, extensionUri: vscode.Uri)
       <div class="pet-area" id="petArea">
         <div class="pet-shadow" aria-hidden="true"></div>
         <button type="button" class="pet-sprite" id="petSprite" data-mood="idle" data-species="mochi" aria-label="Погладить питомца"></button>
+        <div class="code-fx" id="codeFx" aria-hidden="true"></div>
         <div class="crown" id="crown" aria-hidden="true">
           <svg viewBox="0 0 24 14" shape-rendering="crispEdges">
             <path fill="#ffd166" d="M2 2h3v6H2V2Zm5 2h3v4H7V4Zm5-4h3v8h-3V0Zm5 4h3v4h-3V4Zm5-2h3v6h-3V2ZM2 10h22v3H2v-3Z" />
@@ -120,6 +145,9 @@ export function renderPetHtml(webview: vscode.Webview, extensionUri: vscode.Uri)
             <circle cx="21" cy="1" r="1" fill="#ff7aa2" />
           </svg>
         </div>
+        <svg class="pet-accessory" id="petAccessory" viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true" hidden>
+          <use id="petAccessoryArt"></use>
+        </svg>
         <div class="zzz" id="zzz" aria-hidden="true"><span>Z</span><span>z</span><span>z</span></div>
       </div>
 
@@ -210,6 +238,20 @@ export function renderPetHtml(webview: vscode.Webview, extensionUri: vscode.Uri)
       <span class="hint" id="hint">Ест код и успешные сборки</span>
       <section class="admin-panel" id="adminPanel" aria-label="Админ-панель питомца">
         <div class="admin-title">Админ-панель <span>(временно)</span></div>
+        <form class="admin-progress" id="adminProgress">
+          <label class="admin-row">
+            <span>Уровень</span>
+            <input type="number" id="adminLevel" min="1" max="99" step="1" value="1" required />
+          </label>
+          <label class="admin-row">
+            <span>Монеты</span>
+            <input type="number" id="adminCoins" min="0" max="1000000000" step="1" value="0" required />
+          </label>
+          <div class="admin-row">
+            <button type="submit" class="admin-btn">Применить</button>
+          </div>
+          <output id="adminProgressStatus" role="status"></output>
+        </form>
         <label class="admin-row">
           <span>Сытость</span>
           <input type="range" id="adminSatiety" min="0" max="100" value="78" />

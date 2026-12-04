@@ -66,6 +66,7 @@ function registerActivity(state: PetState, now: number): void {
 }
 
 function applyXp(state: PetState, amount: number, effects: PetEffects): void {
+  const previousCoins = state.coins;
   const levels = addXp(state, amount);
   if (levels <= 0) {
     return;
@@ -73,6 +74,7 @@ function applyXp(state: PetState, amount: number, effects: PetEffects): void {
   state.snacks = Math.min(MAX_SNACKS, state.snacks + levels);
   state.snacksEarned += levels;
   effects.levelUps = (effects.levelUps ?? 0) + levels;
+  effects.coinsEarned = (effects.coinsEarned ?? 0) + state.coins - previousCoins;
   effects.newLevel = Math.max(effects.newLevel ?? 0, state.level);
   effects.notable = true;
 }
@@ -250,6 +252,9 @@ export function applyEvent(state: PetState, event: PetEvent, settings: EngineSet
       }
       registerActivity(next, now);
       const equivalentLines = lines + chars / 35;
+      if (!next.sleeping) {
+        eventEffects.codeFragments = Math.min(3, Math.ceil(equivalentLines));
+      }
       next.satiety += Math.min(20, equivalentLines * 0.55);
       next.totalLines += lines;
       next.totalChars += chars;

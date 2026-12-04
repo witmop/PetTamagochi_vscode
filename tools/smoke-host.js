@@ -25,6 +25,7 @@ let configListener;
 let messageListener;
 let panelCount = 0;
 let nextQuickPick;
+let nextInformationButton;
 const savedStates = [];
 
 function disposable(fn) {
@@ -112,7 +113,13 @@ const fakeWindow = {
     return panel;
   },
   onDidEndTerminalShellExecution(listener) { shellListener = listener; return disposable(); },
-  showInformationMessage(message) { notifications.push(message); return Promise.resolve(undefined); },
+  showInformationMessage(message, options) {
+    notifications.push(message);
+    if (!options?.modal) return Promise.resolve(undefined);
+    const button = nextInformationButton;
+    nextInformationButton = undefined;
+    return Promise.resolve(button);
+  },
   showWarningMessage(message) { notifications.push(message); return Promise.resolve(undefined); },
   showInputBox() { return Promise.resolve(undefined); },
   showQuickPick(items, options) {
@@ -179,7 +186,7 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail });
 
-  check('commands registered', registeredCommands.size === 10, [...registeredCommands.keys()].join(', '));
+  check('commands registered', registeredCommands.size === 11 && registeredCommands.has('petTamagochi.shop'), [...registeredCommands.keys()].join(', '));
   check('webview provider registered', registeredProviders.has('petTamagochi.view'));
   check('typing listener registered', typeof typingListener === 'function');
   check('task listener registered', typeof taskListener === 'function');
@@ -196,6 +203,7 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   };
   registeredProviders.get('petTamagochi.view').resolveWebviewView(view);
   check('webview html rendered', view.webview.html.includes('pet-sprite') && view.webview.html.includes('main.css'));
+  check('shop controls rendered', ['shopBtn', 'petAccessory', 'petSprite'].every((id) => view.webview.html.includes(`id="${id}"`)));
   check(
     'species controls rendered',
     view.webview.html.includes('id="speciesBtn"') && view.webview.html.includes('data-species="mochi"'),
@@ -204,6 +212,8 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
     'admin controls rendered',
     view.webview.html.includes('id="adminPanel"') &&
       view.webview.html.includes('id="adminSatiety"') &&
+      view.webview.html.includes('id="adminLevel"') &&
+      view.webview.html.includes('id="adminCoins"') &&
       view.webview.html.includes('id="adminStatic"'),
   );
   check('penguin sprite generated', fs.existsSync(path.join(root, 'media', 'penguin-sprite.svg')));
@@ -222,14 +232,25 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   typingListener({
     document,
     contentChanges: [
-      { text: 'const answer = 42;\n', rangeLength: 0 },
-      { text: 'console.log(answer);\n', rangeLength: 0 },
+      { text: 'const x = 42;\n', rangeLength: 0, rangeOffset: 0 },
+      { text: 'console.log(x)\n', rangeLength: 0, rangeOffset: 30 },
     ],
   });
   await new Promise((resolve) => setTimeout(resolve, 650));
-  const afterTyping = posted.filter((m) => m.type === 'state').at(-1).snapshot;
+  const typingUpdate = posted.filter((m) => m.type === 'state').at(-1);
+  const afterTyping = typingUpdate.snapshot;
   check('typing counted', afterTyping.state.totalLines === 2, 'lines=' + afterTyping.state.totalLines);
-  check('typing keeps sprite static', afterTyping.typingActive === true, 'typingActive=' + afterTyping.typingActive);
+  check('typing signals the temporary sprite freeze', afterTyping.typingActive === true);
+  check('typing previews actual edited code', typingUpdate.codePreview?.join('|') === 'const x = 42;|console.log(x)');
+  check('editor text is absent from the saved snapshot', !JSON.stringify(afterTyping).includes('const x = 42;'));
+  messageListener({ type: 'refresh' });
+  check('refresh does not replay code animation', posted.at(-1)?.type === 'state' && posted.at(-1)?.codePreview === undefined);
+  const insertionStart = 60;
+  for (const [index, letter] of [...'map'].entries()) {
+    typingListener({ document, contentChanges: [{ text: letter, rangeLength: 0, rangeOffset: insertionStart + index }] });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 650));
+  check('consecutive keystrokes form a single code preview', posted.filter((m) => m.type === 'state').at(-1).codePreview?.join('|') === 'map');
 
   // A matching successful task should feed the pet.
   taskListener({ execution: { task: { name: 'npm: build', definition: { type: 'npm' } } }, exitCode: 0 });
@@ -291,6 +312,29 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   check('species changed from webview', afterSpecies.state.species === 'penguin', 'species=' + afterSpecies.state.species);
   check('species reaction posted', posted.some((m) => m.type === 'reaction' && /Пингвинчик/.test(m.text || '')));
 
+  const currentPet = () => posted.filter((m) => m.type === 'state').at(-1).snapshot.state;
+  for (let attempt = 0; attempt < 10 && currentPet().coins < 20; attempt++) {
+    shellListener({ execution: { commandLine: { value: 'npm test' } }, exitCode: 0 });
+    shellListener({ execution: { commandLine: { value: 'npm test' } }, exitCode: 1 });
+  }
+  const coinsBeforePurchase = currentPet().coins;
+  check('levels award coins', coinsBeforePurchase >= 20 && coinsBeforePurchase === (currentPet().level - 1) * 10);
+  nextQuickPick = { itemId: 'bow' };
+  await registeredCommands.get('petTamagochi.shop')();
+  check('cancelled purchase leaves balance and inventory intact', currentPet().coins === coinsBeforePurchase && currentPet().ownedItems.length === 0);
+  check('shop offers only headwear', quickPicks.at(-1).items.map((item) => item.itemId).join(',') === 'bow,beanie,wizard-hat');
+
+  nextQuickPick = { itemId: 'bow' };
+  nextInformationButton = 'Купить';
+  messageListener({ type: 'action', action: 'shop' });
+  await new Promise((resolve) => setImmediate(resolve));
+  check('shop purchase spends coins and equips the accessory', currentPet().coins === coinsBeforePurchase - 20 && currentPet().equippedItem === 'bow');
+  check('shop purchase persisted', savedStates.at(-1)?.ownedItems.includes('bow'));
+
+  nextQuickPick = { itemId: null };
+  await registeredCommands.get('petTamagochi.shop')();
+  check('shop removes accessory and keeps it in the wardrobe', currentPet().equippedItem === null && currentPet().ownedItems.includes('bow'));
+
   // Temporary admin controls from the sidebar webview.
   messageListener({ type: 'action', action: 'adminToggle' });
   check('admin panel toggled on', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.adminMode === true);
@@ -307,8 +351,19 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   check('admin set sprite mood', afterAdminMood.mood === 'sad' && afterAdminMood.sleeping === false);
   messageListener({ type: 'action', action: 'adminStatic' });
   check('static sprite toggled on', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.staticSprite === true);
+  messageListener({ type: 'action', action: 'adminProgress', level: 1, coins: 650 });
+  check('admin can set level and coins together', currentPet().level === 1 && currentPet().coins === 650 && currentPet().xp < 60);
+  check('admin progress responds to the form', posted.at(-1)?.type === 'adminProgressResult' && posted.at(-1)?.accepted === true);
+  messageListener({ type: 'action', action: 'adminProgress', level: 24 });
+  check('level can change independently of coins', currentPet().level === 24 && currentPet().coins === 650);
+  messageListener({ type: 'action', action: 'adminProgress', coins: 750 });
+  check('balance can change independently of level', currentPet().level === 24 && currentPet().coins === 750);
+  messageListener({ type: 'action', action: 'adminProgress', level: 0, coins: 100 });
+  check('invalid progress change is rejected atomically', currentPet().level === 24 && currentPet().coins === 750 && posted.at(-1)?.accepted === false);
   messageListener({ type: 'action', action: 'adminToggle' });
   check('admin panel toggled off', posted.filter((m) => m.type === 'state').at(-1).snapshot.state.adminMode === false);
+  messageListener({ type: 'action', action: 'adminProgress', level: 1, coins: 0 });
+  check('admin progress edit requires admin mode', currentPet().level === 24 && currentPet().coins === 750 && posted.at(-1)?.accepted === false);
 
   // The palette command should reveal the panel and turn admin mode back on.
   registeredCommands.get('petTamagochi.adminPanel')();
@@ -326,8 +381,12 @@ function record(disposableValue) { context.subscriptions.push(disposableValue); 
   // State was persisted after the debounce window.
   await new Promise((resolve) => setTimeout(resolve, 4300));
   check('state persisted', savedStates.length > 0 && savedStates.at(-1).totalLines >= 2, 'saves=' + savedStates.length);
+  check('persisted pet state excludes code previews', savedStates.every((state) => !('codePreview' in state)));
   check('species persisted', savedStates.at(-1).species === 'penguin', 'species=' + savedStates.at(-1).species);
   check('admin flags persisted', savedStates.at(-1).adminMode === true && savedStates.at(-1).staticSprite === true);
+  const { PetStore } = require(path.join(out, 'petStore.js'));
+  const reloaded = new PetStore(context.globalState).load(Date.now(), 'Моти');
+  check('admin level and balance restore from storage', reloaded.level === 24 && reloaded.coins === 750);
   check('typing flag expired', posted.filter((m) => m.type === 'state').at(-1).snapshot.typingActive === false);
 
   await extension.deactivate();

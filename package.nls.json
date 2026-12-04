@@ -12,6 +12,7 @@
   "command.pet": "Pet the Pet",
   "command.toggleSleep": "Sleep / Wake Up",
   "command.showStats": "Show Stats",
+  "command.shop": "Open Pet Shop",
   "command.rename": "Rename Pet",
   "command.chooseSpecies": "Choose Character",
   "command.reset": "Reset Pet",

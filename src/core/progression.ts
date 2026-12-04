@@ -1,4 +1,5 @@
-import type { PetState, Mood } from './types';
+import { MAX_LEVEL, type PetState, type Mood } from './types';
+import { COINS_PER_LEVEL, MAX_COINS } from './shop';
 
 export const LEVEL_TITLES: Array<{ min: number; title: string }> = [
   { min: 25, title: 'Легенда' },
@@ -25,14 +26,15 @@ export function addXp(state: PetState, amount: number): number {
   let levelUps = 0;
   state.xp += amount;
   // The cap prevents an absurd paste from producing hundreds of levels.
-  while (state.xp >= xpForNextLevel(state.level) && state.level < 99) {
+  while (state.xp >= xpForNextLevel(state.level) && state.level < MAX_LEVEL) {
     state.xp -= xpForNextLevel(state.level);
     state.level += 1;
     levelUps += 1;
   }
-  if (state.level >= 99) {
-    state.xp = Math.min(state.xp, xpForNextLevel(99));
+  if (state.level >= MAX_LEVEL) {
+    state.xp = Math.min(state.xp, xpForNextLevel(MAX_LEVEL));
   }
+  state.coins = Math.min(MAX_COINS, state.coins + levelUps * COINS_PER_LEVEL);
   return levelUps;
 }
 
